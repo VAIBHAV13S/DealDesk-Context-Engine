@@ -1,0 +1,19 @@
+{
+  "name": "dealdesk-context-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "DealDesk Context Engine - Atlassian Forge app for Codegeist 2026",
+  "main": "src/index.js",
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/verifyScorecard.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.2"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

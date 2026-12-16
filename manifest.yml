@@ -1,0 +1,135 @@
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29
+modules:
+  # 1. Visual Deal Desk Scorecard inside Jira / JSM Issues
+  jira:issuePanel:
+    - key: dealdesk-scorecard-panel
+      resource: custom-ui-scorecard
+      resolver:
+        function: ui-resolver
+      title: DealDesk Context & Risk Scorecard
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  # 2. Assignable Rovo Agent (Bonus Prize: Best Agents)
+  rovo:agent:
+    - key: dealdesk-approver-agent
+      name: DealDesk Context Copilot
+      description: Summarizes deal metrics, pricing guidelines, and customer history to assist human reviewers.
+      prompt: >
+        You are the DealDesk Context Copilot, an assistant helping human reviewers organize deal context in Jira.
+        When reviewing a deal request:
+        1. Summarize the customer name and requested terms from the issue.
+        2. Use fetch-confluence-policy to check internal pricing tier guidelines.
+        3. Use query-customer-graph to summarize customer history and support tickets.
+        4. Present an informational scorecard and counter-offer options for the human reviewer.
+        5. Use post-audit-decision only when the user asks to record review notes on the ticket.
+      conversationStarters:
+        - Review this deal request against our internal Pricing Guidelines
+        - What is our past deal history for this customer?
+        - Prepare a deal review summary and options for this ticket
+      actions:
+        - fetch-confluence-policy
+        - query-customer-graph
+        - post-audit-decision
+
+  # 3. Reusable Rovo Actions / Skills (Bonus Prize: Best Agents)
+  action:
+    - key: fetch-confluence-policy
+      name: Fetch Active Deal Desk Policies
+      function: fetchPolicyFn
+      actionVerb: GET
+      description: Searches Confluence spaces for official Pricing Guardrails,
+        Discount Matrices, and Legal SLA Playbooks.
+      inputs:
+        dealTier:
+          title: Deal Tier
+          type: string
+          required: false
+          description: Enterprise, Mid-Market, or SMB tier
+
+    - key: query-customer-graph
+      name: Query Customer History in Teamwork Graph
+      function: queryGraphFn
+      actionVerb: GET
+      description: Queries the Atlassian Teamwork Graph (with REST fallback) to
+        discover prior deals, linked incidents, and subject matter experts for
+        the account.
+      inputs:
+        customerName:
+          title: Customer Account Name
+          type: string
+          required: false
+          description: Name of the client or enterprise account
+        issueKey:
+          title: Current Issue Key
+          type: string
+          required: false
+          description: Jira issue key being evaluated
+
+    - key: post-audit-decision
+      name: Post Auditable Deal Decision & Transition Issue
+      function: postDecisionFn
+      actionVerb: UPDATE
+      description: Posts a formatted compliance audit table as an internal comment and
+        optionally updates the approval status.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Target Jira ticket key
+        riskLevel:
+          title: Risk Level
+          type: string
+          required: true
+          description: LOW, MEDIUM, or HIGH
+        rationaleMarkdown:
+          title: Audit Rationale
+          type: string
+          required: true
+          description: Structured markdown summary with policy citations
+
+  # 4. Atlassian MCP Server Integration (Bonus Prize: Best App with Atlassian MCP)
+  rovo:mcp:
+    - key: dealdesk-mcp-server
+      name: DealDesk Context MCP
+      tools:
+        - fetch-confluence-policy
+        - query-customer-graph
+        - post-audit-decision
+
+  # 5. Backend Functions
+  function:
+    - key: ui-resolver
+      handler: index.uiResolver
+    - key: fetchPolicyFn
+      handler: index.fetchPolicyHandler
+    - key: queryGraphFn
+      handler: index.queryGraphHandler
+    - key: postDecisionFn
+      handler: index.postDecisionHandler
+
+resources:
+  - key: custom-ui-scorecard
+    path: static/dealdesk-ui/build
+
+permissions:
+  scopes:
+    # Core Jira & Confluence Scopes
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - read:confluence-space.summary
+    - search:confluence
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    - storage:app
+    # Teamwork Graph Scopes (Bonus Prize: Best Apps with Teamwork Graph)
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:project:jira
+    - read:graph:space:confluence

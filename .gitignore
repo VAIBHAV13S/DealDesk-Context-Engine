@@ -1,0 +1,10 @@
+node_modules/
+.forge/
+build/
+dist/
+.env
+.DS_Store
+*.log
+static/dealdesk-ui/node_modules/
+static/dealdesk-ui/build/
+static/dealdesk-ui/dist/
