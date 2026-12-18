@@ -88,9 +88,15 @@ async function applyWorkflowActions({
     assignedTo: null
   };
   const caller = preferAppAuth ? api.asApp() : api.asUser();
-  const safeCall = async (fn) => {
+  const safeCall = async (fn, isOk = (r) => r && (r.status === 200 || r.status === 204 || r.status === 201)) => {
     try {
-      return await fn(caller);
+      const res = await fn(caller);
+      if (isOk(res)) return res;
+      if (!preferAppAuth) {
+        const appRes = await fn(api.asApp()).catch(() => null);
+        if (isOk(appRes)) return appRes;
+      }
+      return res;
     } catch (e) {
       if (!preferAppAuth) {
         try { return await fn(api.asApp()); } catch { return null; }
@@ -154,6 +160,9 @@ async function applyWorkflowActions({
   // 3. Assign approver (prefer matching approver hint / acting reviewer on Jira site)
   if (assignApprover) {
     try {
+      let targetAccountId = null;
+      let targetDisplayName = null;
+
       const usersRes = await safeCall(c => c.requestJira(
         route`/rest/api/3/user/assignable/search?issueKey=${issueKey}&maxResults=15`
       ));
@@ -162,19 +171,54 @@ async function applyWorkflowActions({
         if (Array.isArray(users) && users.length > 0) {
           const hintLower = String(approverHint || '').toLowerCase();
           const chosen =
-            (hintLower && users.find(u => hintLower.includes(String(u.displayName || '').toLowerCase()))) ||
+            (hintLower && users.find(u => u.displayName && hintLower.includes(String(u.displayName).toLowerCase()))) ||
             (actorAccountId && users.find(u => u.accountId === actorAccountId)) ||
             users[0];
           if (chosen?.accountId) {
-            const assignRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/assignee`, {
-              method: 'PUT',
-              headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-              body: JSON.stringify({ accountId: chosen.accountId })
-            }));
-            if (assignRes && (assignRes.status === 200 || assignRes.status === 204)) {
-              summary.assignedTo = chosen.displayName || chosen.accountId;
+            targetAccountId = chosen.accountId;
+            targetDisplayName = chosen.displayName || null;
+          }
+        }
+      } else {
+        console.info('Assignable search status:', usersRes?.status);
+      }
+
+      if (!targetAccountId && actorAccountId) {
+        targetAccountId = actorAccountId;
+      }
+      if (!targetAccountId && !preferAppAuth) {
+        const meRes = await safeCall(c => c.requestJira(route`/rest/api/3/myself`));
+        if (meRes?.status === 200) {
+          const me = await meRes.json();
+          targetAccountId = me.accountId || null;
+          targetDisplayName = me.displayName || null;
+        }
+      }
+
+      if (targetAccountId) {
+        let assignRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/assignee`, {
+          method: 'PUT',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: targetAccountId })
+        }));
+        if (!assignRes || (assignRes.status !== 200 && assignRes.status !== 204)) {
+          assignRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}`, {
+            method: 'PUT',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields: { assignee: { accountId: targetAccountId } } })
+          }));
+        }
+        if (assignRes && (assignRes.status === 200 || assignRes.status === 204)) {
+          if (!targetDisplayName) {
+            const uRes = await safeCall(c => c.requestJira(route`/rest/api/3/user?accountId=${targetAccountId}`));
+            if (uRes?.status === 200) {
+              const u = await uRes.json();
+              targetDisplayName = u.displayName || null;
             }
           }
+          summary.assignedTo = targetDisplayName || targetAccountId;
+        } else {
+          console.info('Assignee update non-204:', assignRes?.status);
         }
       }
     } catch (assignErr) {

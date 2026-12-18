@@ -69,7 +69,8 @@ resolver.define('getDealScorecard', async (req) => {
     cloudId: req.context?.cloudId || null,
     accountId: req.context?.accountId || issueData?.fields?.assignee?.accountId || issueData?.fields?.reporter?.accountId || null,
     issueId: issueData?.id || null,
-    projectId: issueData?.fields?.project?.id || null
+    projectId: issueData?.fields?.project?.id || null,
+    policyDomain: dealTerms.policyDomain
   };
 
   const [policySettled, graphSettled, seededSettled, auditSettled] = await Promise.allSettled([
@@ -140,6 +141,7 @@ resolver.define('simulateCounterOffer', async (req) => {
     discount,
     terms,
     policyTier,
+    policyDomain,
     acv,
     openIncidentsCount,
     customSla,
@@ -147,7 +149,7 @@ resolver.define('simulateCounterOffer', async (req) => {
     baselineDiscount,
     baselineTerms
   } = req.payload || {};
-  const { policies } = await fetchLivePolicies();
+  const { policies } = await fetchLivePolicies({ domain: policyDomain || 'Deal Desk' });
   const activePolicy = policies.find(p => p.tier.toLowerCase() === (policyTier || 'enterprise').toLowerCase()) || policies[0];
 
   const simulated = simulateCounterOffer(discount, terms, activePolicy, acv || 250000, openIncidentsCount || 0, {

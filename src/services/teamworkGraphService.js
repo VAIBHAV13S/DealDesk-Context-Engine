@@ -379,8 +379,11 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
 
   // Confluence CQL relational policy & customer document discovery
   let primaryPolicyPageId = options.policyPageId || null;
+  const isProcurement = String(options.policyDomain || '').toLowerCase() === 'procurement';
   try {
-    const cqlQuery = `text ~ "${safeCustomer}" OR title ~ "Deal Desk" OR text ~ "Pricing Guardrails" OR title ~ "Procurement"`;
+    const cqlQuery = isProcurement
+      ? `title ~ "Vendor & Procurement" OR text ~ "Procurement Approval" OR text ~ "${safeCustomer}"`
+      : `text ~ "${safeCustomer}" OR title ~ "Deal Desk" OR text ~ "Pricing Guardrails"`;
     const confRes = await confCaller.requestConfluence(
       route`/wiki/rest/api/content/search?cql=${cqlQuery}&limit=5`
     );
@@ -514,14 +517,17 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
     }
   }
 
-  // 3. Fallback to High-Fidelity Precedent Data if tenant lacks seeded history
-  if (historicalDeals.length === 0 && linkedIncidents.length === 0) {
+  // 3. Fallback to Acme Demo Precedents ONLY for Acme Global Corp if sandbox lacks seeded Jira history
+  const isAcmeCustomer = /acme/i.test(safeCustomer);
+  if (historicalDeals.length === 0 && linkedIncidents.length === 0 && isAcmeCustomer) {
     if (!twgConnected) {
       graphSource = 'DEMO_PRECEDENTS_ENGINE';
     }
     historicalDeals = SAMPLE_PRECEDENTS.historicalDeals;
     linkedIncidents = SAMPLE_PRECEDENTS.linkedIncidents;
   }
+
+  const resolvedAccountOwner = isAcmeCustomer ? SAMPLE_PRECEDENTS.accountOwner : 'Assigned Business Owner';
 
   const relationshipGraph = buildRelationshipGraph({
     customerName,
@@ -530,7 +536,7 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
     linkedIncidents,
     linkedPolicies,
     policyContributors,
-    accountOwner: SAMPLE_PRECEDENTS.accountOwner
+    accountOwner: resolvedAccountOwner
   });
 
   return {
@@ -541,7 +547,7 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
     linkedPolicies,
     policyContributors,
     relationshipGraph,
-    accountOwner: SAMPLE_PRECEDENTS.accountOwner,
+    accountOwner: resolvedAccountOwner,
     teamworkGraphTelemetry: {
       twgConnected,
       curatedQueriesExecuted,
