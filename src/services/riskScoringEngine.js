@@ -101,17 +101,19 @@ export function computeApprovalRouting({
 
   const pastApprover = historicalDeals.find(d => d.approver)?.approver || null;
 
+  const isProcurement = /cloud infrastructure|saas software|consulting services/i.test(effectivePolicy.tier || '');
+
   if (requestedDiscount > dDirectorCap) {
     routes.push({
-      role: 'CFO & VP Finance',
-      ownerHint: 'Executive Finance Approver',
+      role: isProcurement ? 'CFO & VP Procurement' : 'CFO & VP Finance',
+      ownerHint: isProcurement ? 'Executive Procurement Approver' : 'Executive Finance Approver',
       reason: `Discount (${requestedDiscount}%) exceeds Director Cap (${dDirectorCap}%)`,
       urgency: 'high'
     });
   } else if (requestedDiscount > dMax) {
     routes.push({
-      role: 'VP / Sales Director',
-      ownerHint: pastApprover || 'Regional Sales Director',
+      role: isProcurement ? 'VP / Procurement Director' : 'VP / Sales Director',
+      ownerHint: pastApprover || (isProcurement ? 'Procurement Director' : 'Regional Sales Director'),
       reason: `Discount (${requestedDiscount}%) exceeds Auto-Approve (${dMax}%) within Director Cap (${dDirectorCap}%)`,
       urgency: 'medium'
     });

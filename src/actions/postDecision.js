@@ -79,6 +79,7 @@ async function applyWorkflowActions({
   approvalRoute,
   approverHint,
   actorAccountId,
+  actorName,
   assignApprover = true,
   preferAppAuth = false
 }) {
@@ -160,32 +161,9 @@ async function applyWorkflowActions({
   // 3. Assign approver (prefer matching approver hint / acting reviewer on Jira site)
   if (assignApprover) {
     try {
-      let targetAccountId = null;
-      let targetDisplayName = null;
+      let targetAccountId = actorAccountId || null;
+      let targetDisplayName = actorName || null;
 
-      const usersRes = await safeCall(c => c.requestJira(
-        route`/rest/api/3/user/assignable/search?issueKey=${issueKey}&maxResults=15`
-      ));
-      if (usersRes?.status === 200) {
-        const users = await usersRes.json();
-        if (Array.isArray(users) && users.length > 0) {
-          const hintLower = String(approverHint || '').toLowerCase();
-          const chosen =
-            (hintLower && users.find(u => u.displayName && hintLower.includes(String(u.displayName).toLowerCase()))) ||
-            (actorAccountId && users.find(u => u.accountId === actorAccountId)) ||
-            users[0];
-          if (chosen?.accountId) {
-            targetAccountId = chosen.accountId;
-            targetDisplayName = chosen.displayName || null;
-          }
-        }
-      } else {
-        console.info('Assignable search status:', usersRes?.status);
-      }
-
-      if (!targetAccountId && actorAccountId) {
-        targetAccountId = actorAccountId;
-      }
       if (!targetAccountId && !preferAppAuth) {
         const meRes = await safeCall(c => c.requestJira(route`/rest/api/3/myself`));
         if (meRes?.status === 200) {
@@ -210,13 +188,13 @@ async function applyWorkflowActions({
         }
         if (assignRes && (assignRes.status === 200 || assignRes.status === 204)) {
           if (!targetDisplayName) {
-            const uRes = await safeCall(c => c.requestJira(route`/rest/api/3/user?accountId=${targetAccountId}`));
-            if (uRes?.status === 200) {
-              const u = await uRes.json();
-              targetDisplayName = u.displayName || null;
+            const readRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}?fields=assignee`));
+            if (readRes?.status === 200) {
+              const issueMeta = await readRes.json();
+              targetDisplayName = issueMeta.fields?.assignee?.displayName || null;
             }
           }
-          summary.assignedTo = targetDisplayName || targetAccountId;
+          summary.assignedTo = targetDisplayName || 'Assigned Reviewer';
         } else {
           console.info('Assignee update non-204:', assignRes?.status);
         }
@@ -413,6 +391,7 @@ export async function postDecisionHandler(payload) {
           approvalRoute: provenance?.approvalRoute,
           approverHint: inputs.approverHint || provenance?.approverHint,
           actorAccountId: actorAccountId || commentData.author?.accountId || null,
+          actorName: inputs.actorName || commentData.author?.displayName || null,
           assignApprover: inputs.assignApprover !== false,
           preferAppAuth: !!inputs.preferAppAuth
         });
