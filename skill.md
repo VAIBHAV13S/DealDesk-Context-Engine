@@ -16,6 +16,7 @@ External legal, finance, and sales engineering agents can invoke these tools whe
   `https://mcp.atlassian.com/v2/mcp`
 
 ### 2. VS Code Configuration (`.vscode/mcp.json` — included in repo)
+1. Open this repository folder in VS Code and open [`.vscode/mcp.json`](.vscode/mcp.json):
 ```json
 {
   "servers": {
@@ -26,6 +27,8 @@ External legal, finance, and sales engineering agents can invoke these tools whe
   }
 }
 ```
+2. Click **`Start`** above `"dealdesk-mcp"` (or press `Ctrl+Shift+P` → `MCP: List Servers` → `dealdesk-mcp` → `Start`) and complete OAuth 2.1 login in your browser.
+3. Open **Copilot Chat**, switch mode to **Agent**, open [`Acme_Renewal_Agreement.md`](Acme_Renewal_Agreement.md), and invoke the tools naturally.
 
 ### 3. Claude Desktop Configuration
 * **Connectors UI (Recommended):** **Settings → Connectors → + Add custom connector** → Name: `DealDesk MCP`, URL: `https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29`.
@@ -74,23 +77,23 @@ Retrieves corporate pricing guardrails, discount caps, and SLA playbooks from th
   * Direct URL to the governing Confluence policy page.
 
 ### 2. `query-customer-graph`
-Traverses the Atlassian Teamwork Graph to discover historical renewals, previous discount precedents, and high-severity support tickets for a specific customer.
+Traverses the Atlassian Teamwork Graph (curated GraphQL + JQL/CQL fallback) to discover historical renewals, previous discount precedents, and high-severity support tickets for a specific customer.
 * **Inputs:**
-  * `customerName` (string, required): e.g., `"Acme Global Corp"`
-  * `issueKey` (string, optional): Current Jira issue key if linked
+  * `customerName` (string, optional): e.g., `"Acme Global Corp"` (auto-detected from `issueKey` if omitted)
+  * `issueKey` (string, optional): Current Jira issue key being evaluated (e.g., `"CLSD-6"`)
 * **Returns:**
   * Discovered historical deals with discount percentages, payment terms, and past approver names.
   * Open and resolved P1/Critical support incidents that may impact renewal negotiations.
-  * Historical average discount and precedent variance analysis.
+  * Historical average discount, max approved precedent, and dynamic precedent variance analysis.
 
 ### 3. `post-audit-decision`
-Posts an executive compliance audit table and formal deal decision as an internal comment directly into the target Jira ticket.
+Posts an executive compliance audit table and formal deal decision as an internal comment directly into the target Jira ticket (`api.asUser()` prioritized) and persists governance provenance into `@forge/kvs`.
 * **Inputs:**
   * `issueKey` (string, required): e.g., `"CLSD-6"`
   * `riskLevel` (string, required): `"LOW"`, `"MEDIUM"`, or `"HIGH"`
   * `rationaleMarkdown` (string, required): Structured audit reasoning and policy citations
 * **Returns:**
-  * Status confirmation, comment ID, and recorded audit timestamp.
+  * Status confirmation, Jira comment ID, active `authMode` / `postedVia`, and recorded audit timestamp.
 
 ---
 
@@ -128,14 +131,12 @@ When the user provides a contract redline, order form, or pricing concession req
 
 ## Example Usage with External Agents
 
-### Example Query in Claude Desktop / Cursor:
-> *"Review this draft renewal order form for Acme Global Corp. They are asking for a 28% discount and Net-90 payment terms on a $250k ACV agreement. Verify against our live Atlassian policies."*
+### Example Query in VS Code Copilot Agent / Claude Desktop / Cursor:
+> *"Following skill.md, evaluate Acme_Renewal_Agreement.md using fetch-confluence-policy and query-customer-graph. Explain every policy violation against our live Confluence policy, cite Acme's historical precedent, and recommend a counter-offer."*
 
-### Tool Execution Flow:
+### Verified End-to-End Tool Execution Flow:
 1. Agent calls `fetch-confluence-policy(dealTier: "Enterprise")`
-   * *Returns:* Max Director Cap = 20%, Standard Terms = Net-30.
-2. Agent calls `query-customer-graph(customerName: "Acme Global Corp")`
-   * *Returns:* Prior renewal DEAL-104 approved at 18% with Net-45 by David Vance.
-3. Agent outputs redline guidance:
-   * **🔴 High Risk Violation:** 28% discount breaches Director Cap (20%) by +8%. Net-90 breaches working capital rules.
-   * **Counter-Offer Recommendation:** Propose 20% discount with Net-30 terms, or Net-45 (matching DEAL-104 precedent).
+   * *Returns:* Live URL to `FY26 Global Deal Desk & Pricing Guardrails`, Max Auto-Approve = `15%`, Max Director Cap = `20%`, Standard Terms = `Net-30`.
+2. Agent calls `query-customer-graph(customerName: "Acme Global Corp", issueKey: "CLSD-6")`
+   * *Returns:* Prior renewals (`DEAL-104` at `18% / Net-45` approved by David Vance, `DEAL-82` at `15% / Net-30` approved by Sarah Jenkins; `16.5%` average) and resolved incident `OPS-4421`.
+3. Agent outputs redline verdict & counter-offer (`$284,722` annual ACV at `18%` / `Net-45`, or `15%` / `Net-30` auto-approval) and optionally calls `post-audit-decision(issueKey: "CLSD-6", riskLevel: "HIGH", ...)` to write the Jira internal audit comment and provenance record.

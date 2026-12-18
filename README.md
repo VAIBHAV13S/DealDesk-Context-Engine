@@ -4,232 +4,261 @@
 > **Track:** Apps for Business Teams  
 > **Bonus Prizes Targeted:**  
 > 1. 🏆 **Best Agents** (Assignable Rovo Agent & Reusable Actions)  
-> 2. 🌐 **Best Apps with Teamwork Graph Integration** (GraphQL + Relational Fallback)  
-> 3. 🔌 **Best App with Atlassian MCP** (`rovo:mcp` + `skill.md` for External Agents)  
+> 2. 🌐 **Best Apps with Teamwork Graph Integration** (Curated GraphQL + Relational JQL/CQL Fallback)  
+> 3. 🔌 **Best App with Atlassian MCP** (`rovo:mcp` + `skill.md` + `.vscode/mcp.json` for External AI Clients)  
 
 ---
 
 ## 1. The Problem & Value Proposition
 
-Enterprise Deal Desks suffer from severe **context fragmentation**. When a Sales Rep submits a non-standard discount (e.g., 28% off) or custom SLA request in Jira Service Management (JSM), approvers in Finance, Legal, and RevOps must manually:
-1. Search **Confluence** for quarterly pricing policies and discount guardrails.
-2. Search **Jira** for past renewals, historical concessions, and recent outages for that customer.
-3. Hunt down which VP or Director previously approved concessions.
+Enterprise Deal Desks suffer from severe **context fragmentation**. When a Sales Representative requests a non-standard discount (e.g., 28% off), extended payment terms (Net-90), or a custom SLA in Jira Service Management (JSM), approvers across Finance, Legal, Treasury, and RevOps must manually:
+1. Search **Confluence** across spaces for active quarterly pricing policies, discount matrices, and SLA playbooks.
+2. Search **Jira** for historical renewals, past concessions, and recent operational incidents for that customer.
+3. Track down which VP or Director previously approved concessions and compute margin / cash-flow trade-offs by hand.
 
-This toggling tax turns a 5-minute decision into a 4-day approval bottleneck.
+This toggling tax turns a 5-minute approval into a multi-day bottleneck at quarter-end.
 
-**DealDesk Context Engine** bridges this divide directly on Atlassian Forge:
-* **Explainable Decision Engine & Approval Routing:** Computes deterministic Compliance Scores ($S/100$) with transparent point-by-point factor breakdowns (`discount`, `terms`, `open incidents`, `customer precedent`) and exact escalation routing targets (`CFO & VP Finance`, `VP / Sales Director`, `Treasury & VP Legal`, `VP Engineering`).
-* **Visual Relationship Intelligence:** Maps live connections across **Customer ↔ Historical Deals ↔ Prior Approvers ↔ Confluence Policies & Contributors ↔ Operational Incidents** via curated Teamwork Graph GraphQL queries + JQL/CQL fallback.
-* **Live Financial Impact & Counter-Offer Simulator:** Interactive sliders show real-time Annual Net Revenue saved, 3-Year TCV impact, gross margin gain, and working-capital DSO acceleration.
-* **Immutable Audit Trail & Decision Provenance:** Persists requester, policy citations, precedent checks, recommendation, actor identity, and auth mode (`api.asUser()`) inside `@forge/kvs` alongside internal Jira audit comments.
-* **Assignable Rovo Agent & External MCP (`rovo:mcp`):** Provides autonomous in-Jira deal analysis plus live external IDE review (Claude Desktop / Cursor) via `skill.md`.
+**DealDesk Context Engine** eliminates this bottleneck natively on **Atlassian Forge (`nodejs22.x`, Runs on Atlassian)** by unifying Jira, Confluence, Atlassian Rovo, Teamwork Graph, and external MCP clients:
+* **Explainable Decision Engine (`riskScoringEngine.js`):** Computes deterministic Compliance Scores ($S \in [0, 100]$) with an explicit **Score Breakdown** (`Discount vs Policy Cap`, `Payment Terms Policy`, `Operational Incidents`, `Historical Customer Precedent` advisory variance) and exact math formula.
+* **Policy-Driven Approval Routing:** Automatically maps deal concessions to required executive approvers (`CFO & VP Finance`, `VP / Sales Director`, `Treasury & VP Legal`, `Commercial Finance Director`, `VP Engineering`, or `RevOps Auto-Approve`).
+* **Teamwork Graph Relationship Intelligence (`teamworkGraphService.js`):** Executes curated Teamwork Graph GraphQL queries via `api.asUser().requestTeamworkGraph()` (`@forge/api@8.6.0`), enriched by sanitized `POST /rest/api/3/search/jql` and Confluence CQL lookups, mapping **Account → Prior Deals → Past Approvers → Confluence Policy → Incidents → Escalation Target** with clickable Jira/Confluence links.
+* **Interactive Counter-Offer & Financial Impact Simulator:** Live sliders, 1-click **Director Cap (`20%, Net-30`)** and **Fast-Track (`15%, Net-30`)** presets, optional **Approver / Negotiation Note**, and real-time KPI deltas (Annual Net Revenue saved, 3-Year TCV impact, Gross Margin %, and Cash Timing DSO acceleration).
+* **Immutable Audit Trail & Decision Provenance (`@forge/kvs`):** Records up to 20 provenance entries per issue (`dealdesk_audit_v1:<issueKey>`) alongside JSM-safe Atlassian Document Format (ADF) internal comments (`sd.public.comment`), prioritizing `api.asUser()`.
+* **Assignable Rovo Agent & External MCP (`rovo:agent`, `rovo:mcp`):** Provides autonomous in-Jira deal reviews via **`DealDesk Context Copilot`** and live external contract redline checks in VS Code Copilot Agent Mode, Claude Desktop, and Cursor via `https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29`.
 
 ---
 
-## 2. High-Level Architecture
+## 2. System Architecture
 
-```
+```text
 +-----------------------------------------------------------------------------------+
 |                              USER & EXTERNAL INTERFACES                           |
 |                                                                                   |
 |  +-----------------------------+   +-------------------+   +-------------------+  |
-|  | Jira Issue Context Panel    |   | Atlassian Rovo    |   | External AI Client|  |
-|  | (Forge Custom UI / React)   |   | Chat & Assignable |   | (Claude / Cursor) |  |
-|  | - Risk Gauge & Margin Chart |   | Work Item Agent   |   | + open skill.md   |  |
-|  | - Policy Compliance Table   |   +---------+---------+   +---------+---------+  |
-|  +--------------+--------------+             |                       |            |
+|  | Jira Issue Panel (React UI) |   | Atlassian Rovo    |   | External AI Client|  |
+|  | - Overview / Policy / Graph |   | Ask Rovo & Agent  |   | VS Code / Claude  |  |
+|  | - Simulator / Audit Tabs    |   | Sessions Copilot  |   | / Cursor + skill  |  |
+|  +--------------+--------------+   +---------+---------+   +---------+---------+  |
 +-----------------|----------------------------|-----------------------|------------+
-                  | @forge/bridge              | Invokes               | MCP Protocol
+                  | @forge/bridge              | Rovo Invoke           | OAuth 2.1 MCP
                   v                            v                       v
 +-----------------------------------------------------------------------------------+
-|                           ATLASSIAN FORGE RUNTIME (Node.js)                       |
+|                       ATLASSIAN FORGE RUNTIME (nodejs22.x)                        |
 |                                                                                   |
-|  +-----------------------------+   +-------------------+   +-------------------+  |
-|  | UI Resolvers (src/resolvers)|   | Rovo Agent Engine |   | MCP Server Module |  |
-|  | - getDealScorecard()        |   | (rovo:agent)      |   | (rovo:mcp)        |  |
-|  | - simulateMarginImpact()    |   +---------+---------+   +---------+---------+  |
-|  +--------------+--------------+             |                       |            |
-|                 |                            v                       |            |
-|                 |                  +-------------------+             |            |
-|                 +----------------->| Rovo Actions/Skill|<------------+            |
-|                                    | (rovo:action)     |                          |
-|                                    | - fetchPolicies   |                          |
-|                                    | - queryGraph      |                          |
-|                                    | - postDecision    |                          |
-|                                    +---------+---------+                          |
-|                                              |                                    |
-|                                              v                                    |
+|  +----------------------------------+   +-------------------+   +--------------+  |
+|  | UI Resolvers (uiResolver.js)     |   | Rovo Agent        |   | MCP Server   |  |
+|  | - getDealScorecard()             |   | (rovo:agent)      |   | (rovo:mcp)   |  |
+|  | - simulateCounterOffer()         |   | dealdesk-approver |   | dealdesk-mcp |  |
+|  | - getAuditTrail()                |   +---------+---------+   +------+-------+  |
+|  | - seedDemoData()                 |             |                    |          |
+|  | - postCounterOfferDecision()     |             v                    v          |
+|  +----------------+-----------------+   +--------------------------------------+  |
+|                   |                     | Shared Rovo / MCP Actions (action)   |  |
+|                   +-------------------->| - fetch-confluence-policy            |  |
+|                                         | - query-customer-graph               |  |
+|                                         | - post-audit-decision                |  |
+|                                         +------------------+-------------------+  |
+|                                                            |                      |
+|                                                            v                      |
 |  +-----------------------------------------------------------------------------+  |
-|  |                    DATA & CONTEXT ORCHESTRATION LAYER                       |  |
-|  |  - Teamwork Graph Service (GraphQL with JQL/CQL Relational Fallback)         |  |
-|  |  - Deterministic Margin & Policy Compliance Calculator                      |  |
-|  |  - Forge Storage API (Caching & Demo Seed State)                            |  |
+|  |                    DATA, GRAPH & SCORING ORCHESTRATION                      |  |
+|  |  - teamworkGraphService.js (Curated GraphQL + JQL/CQL + Demo Fallback)      |  |
+|  |  - riskScoringEngine.js (Scoring, Breakdown, Routing & Financial Delta)     |  |
+|  |  - parser.js (ADF Plain-Text, Multi-Format Deal Extraction, HTML Policies)  |  |
+|  |  - demoSeedService.js (@forge/kvs State + Confluence Policy Provisioner)    |  |
 |  +-------------------------------------------+---------------------------------+  |
 +----------------------------------------------|------------------------------------+
-                                               | api.asUser()
+                                               | api.asUser() (with asApp comment fallback)
                                                v
 +-----------------------------------------------------------------------------------+
 |                         ATLASSIAN PLATFORM & DATA LAYER                           |
-|  - Teamwork Graph API (Relationships: Issue <-> Page <-> Incidents <-> Approvers) |
-|  - Jira Cloud REST API (Deal Tickets, Comments, Workflow Transitions)             |
-|  - Confluence Cloud REST API (Pricing Matrices, Legal SLA Playbooks)              |
+|  - Teamwork Graph GraphQL (requestTeamworkGraph: JiraWorkItem, ConfluencePage)    |
+|  - Jira Cloud REST API (GET /rest/api/3/issue, POST /search/jql, Comments/ADF)    |
+|  - Confluence Cloud REST API (v2 Spaces/Pages + CQL Content Search)               |
+|  - Forge Key-Value Store (@forge/kvs: Audit Provenance & Seeded Sandbox State)    |
 +-----------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 3. Bonus Prize Technical Highlights
+## 3. Deterministic Scoring, Routing & Financial Model
 
-### 🏆 Bonus #1: Best Agents (Rovo / Assignable Agent)
-* **Module:** `rovo:agent` (`dealdesk-approver-agent`) configured with autonomous analysis instructions.
-* **Assignable Work Item Agent:** Can be assigned directly to incoming deal tickets or engaged via Rovo Chat.
-* **Reusable Actions (`action`):**
-  * `fetch-confluence-policy`: Searches and parses active pricing guardrails from Confluence.
-  * `query-customer-graph`: Discovers historical renewal discounts and P1 incidents for the account.
-  * `post-audit-decision`: Enforces `api.asUser()` to write auditable decision records into Jira ticket comments.
+Implemented in [`src/services/riskScoringEngine.js`](src/services/riskScoringEngine.js):
 
-### 🌐 Bonus #2: Best Apps with Teamwork Graph Integration
-* **Curated GraphQL + Relational Traversal (`teamworkGraphService.js` on `@forge/api` 8.6+):**
-  * **Primary (`api.asUser().requestTeamworkGraph()`):** Executes Atlassian Teamwork Graph Curated Queries (`echo`, `jiraSpaceWorkItems`, `atlassianUserAssignedJiraWorkItems`, `atlassianUserRecentlyViewed`, `confluencePageContributors`, `confluencePageLinkedConfluencePages`) using canonical object ARIs (`ari:cloud:jira:...`, `ari:cloud:confluence:...`, `ari:cloud:identity::user/...`).
-  * **Graceful Relational Enrichment:** Combines Teamwork Graph signals with sanitized Jira `POST /rest/api/3/search/jql` + Confluence CQL searches and falls back cleanly to `DEMO_PRECEDENTS_ENGINE` in empty evaluation sandboxes.
+### 3.1 Compliance Score Formula ($S \in [0, 100]$)
+$$S = \operatorname{clamp}\Big(0,\ 100,\ \operatorname{round}\big(100 - (2.5 \cdot \max(0, D_{\text{req}} - D_{\text{auto}}) + 1.0 \cdot P_{\text{terms}} + 12.0 \cdot I_{\text{open}})\big)\Big)$$
 
-### 🔌 Bonus #3: Best App with Atlassian MCP
-* **Module:** `rovo:mcp` (`dealdesk-mcp-server`) exposing all 3 enterprise tools over `https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29`:
-  * `fetch-confluence-policy`: Retrieves live pricing guardrails, discount caps, and SLA playbooks.
-  * `query-customer-graph`: Traverses customer history, past discount precedents, and P1 incidents dynamically per ticket.
-  * `post-audit-decision`: Posts executive compliance verdicts and counter-offers to Jira issues.
-* **Open Skill:** Includes [skill.md](file:///D:/D/DealDesk/skill.md) with copy-paste setup snippets for Claude Desktop and Cursor. External AI clients can query live Atlassian Deal Desk context during off-Jira contract redlines.
+* **Payment Term Penalties ($P_{\text{terms}}$):** `Net-15`: `0`, `Net-30`: `0`, `Net-45`: `5`, `Net-60`: `10`, `Net-90`: `22`, `Net-120`: `35` (unknown terms default to `15`).
+* **Open Incident Penalty:** Deducts `12.0` points per unresolved incident (`status !== 'Resolved' && status !== 'Closed'`).
+* **Risk Tier Classification (`classifyRisk`):**
+  * **HIGH:** `score < 50`, `requestedDiscount > maxDirectorCapDiscount`, or terms are `Net-90` / `Net-120`.
+  * **MEDIUM:** `score < 80` or `requestedDiscount > maxAutoApprovalDiscount`.
+  * **LOW:** Compliant with all policy floors (`Fast-Track Eligible`).
+* **Precedent Advisory:** Compares requested discount against `Math.max(...historicalDiscounts)` without inflating penalties artificially (flagged explicitly as an **Advisory** row in Score Breakdown).
 
-### 🛡️ Enterprise Hardening & Reliability
-* **JQL Injection Sanitization & Modern Search API:** Customer name search inputs are strictly sanitized and routed through `POST /rest/api/3/search/jql`.
-* **JSM Internal Note Compatibility:** Comments are formatted via a 6-tier cascade enforcing `sd.public.comment` properties and strict Atlassian Document Format (ADF) multi-paragraph structure.
-* **Live Confluence Policy Synchronization & `@forge/kvs`:** Resolvers query Confluence policies dynamically, link directly to the governing page via `@forge/bridge` `router.open()`, and persist seeded state with `@forge/kvs`.
-* **Fault-Tolerant React Architecture:** Wrapped in `<ErrorBoundary>` with 12-second invoke timeout guards and auto-dismissing toast alerts.
-
----
-
-## 4. Judge Quickstart & Multi-Scenario Test Guide
-
-Judges can test the full functionality in **10 seconds** on any Jira Cloud sandbox:
-
-1. **Open any Jira Issue** (e.g. `CLSD-6` or any deal request ticket) where the app is installed.
-2. In the right-hand panel, find **DealDesk Context & Risk Scorecard**.
-3. **Click "Initialize Demo Data"** at the top of the panel:
-   * Instantly initializes the **"FY26 Global Deal Desk & Pricing Guardrails"** policy page in Confluence.
-   * Loads historical renewals for **"Acme Global Corp"** (15% and 18% past discounts) and 1 resolved P1 outage into `@forge/kvs`.
-4. **Observe the Risk Scorecard:**
-   * **High Risk · 46/100**: Flags that requested 28% discount exceeds the 20% Director Cap and Net-90 terms violate working capital policy, with point-by-point **Score Breakdown** and **Required Approvers**.
-   * Compares terms against live Confluence guardrails (clickable source link) in the **Policy** table and highlights gross margin impact (`69.4%`).
-5. **Use the Interactive Counter-Offer & Financial Simulator:**
-   * Click **"Director Cap (20%, Net-30)"** (Score **88/100** · Medium Risk) or **"Fast-Track (15%, Net-30)"** (Score **100/100** · Low Risk), optionally add an **Approver / Negotiation Note**, and inspect the live financial impact delta.
-   * Click **"Post Counter-Offer & Record Audit"** to post an auditable internal note directly to Jira and persist provenance in the **Audit** tab.
-6. **Test the Rovo Agent:**
-   * Click **Ask Rovo** (or the **+** icon next to **Agent sessions** on the issue) and select **"DealDesk Context Copilot"**.
-   * Run any of the conversation starters:
-     * *"Review this deal request against our internal Pricing Guidelines"*
-     * *"What is our past deal history for this customer?"*
-     * *"Prepare a deal review summary and options for this ticket"*
-   * Watch Rovo autonomously execute `fetch-confluence-policy` and `query-customer-graph`, citing exact Confluence caps and past tickets (`DEAL-104`, `DEAL-82`, `OPS-4421`).
-
-### 🧪 Multi-Scenario Jira Test Tickets (Optional Verification)
-Create additional Jira issues to verify multi-tier parsing & dynamic scoring:
-
-| Scenario | Sample Jira Summary | Expected Tier & Result |
+### 3.2 Approval Routing Rules (`computeApprovalRouting`)
+| Condition | Assigned Approver Route | Urgency |
 |---|---|---|
-| **High Risk Escalation** | `Deal Request: Acme Global Corp - Cloud Enterprise 3-Year Renewal (28% Discount, Net-90)` *(Description: `$250k ACV, 99.99% uptime`)* | Enterprise • 🔴 **High Risk (46/100)** • CFO & VP Legal |
-| **Low Risk Fast-Track** | `BetaCorp Inc - Annual Enterprise Renewal (Discount: 12%, Net-30, $250k ACV)` | Enterprise • 🟢 **Low Risk (100/100)** • Auto-Approve |
-| **Mid-Market Director** | `Renewal for Globex LLC (Discount: 14%, Net-45, $120k ARR)` | Mid-Market • 🟡 **Medium Risk (85/100)** • Sales Director |
+| `discount > maxDirectorCap` | `CFO & VP Finance` | High |
+| `maxAuto < discount <= maxDirectorCap` | `VP / Sales Director` | Medium |
+| `terms` in `Net-60 / Net-90 / Net-120` | `Treasury & VP Legal` | High |
+| `terms === Net-45` | `Commercial Finance Director` | Medium |
+| `customSla` includes `99.99%` | `VP Engineering` | Medium |
+| No exceptions triggered | `RevOps Auto-Approve` | Low (Fast-Track) |
+
+### 3.3 Financial Impact Comparison (`calculateFinancialComparison`)
+Anchors underlying list price to the ticket's net ACV and requested discount ($\text{List} = \frac{\text{ACV}}{1 - D_{\text{req}}/100}$), using a `78%` baseline gross margin floor ($\text{Cost} = 0.22 \times \text{List}$):
+* **Standard `CLSD-6` Example (28% / Net-90 / $250k ACV vs. 20% / Net-30 Counter-Offer):**
+  * Compliance Score: `46/100` (`HIGH`) → `88/100` (`MEDIUM`)
+  * Annual Net Revenue Saved: **`+$27,778 / yr`** (**`+$83,333`** over 3-year TCV)
+  * Gross Margin Gain: **`69.4%` → `72.5%` (`+3.1%`)**
+  * Working Capital (DSO): **`60 days faster`** cash collection (`Net-90` → `Net-30`)
+  * **Fast-Track (`15% / Net-30`):** Score **`100/100` (`LOW`)**, **`+$45,139 / yr`** net revenue (**`+$135,417`** 3-yr TCV).
 
 ---
 
-## 5. Repository File Map
+## 4. Platform Integrations & Bonus Track Details
+
+### 🏆 Best Agents (`rovo:agent` & `action`)
+* **Module:** `dealdesk-approver-agent` (**DealDesk Context Copilot**) configured in [`manifest.yml`](manifest.yml) as a human-in-the-loop deal desk assistant.
+* **Actions:**
+  * `fetch-confluence-policy` (`GET`): Searches live Confluence policy pages (`LIVE_CONFLUENCE_CQL`) and parses HTML tier tables (`parsePolicyTable`), falling back cleanly to baseline guardrails.
+  * `query-customer-graph` (`GET`): Resolves issue context, queries Teamwork Graph + JQL/CQL, and dynamically calculates `averageHistoricalDiscount`, `maxApprovedPrecedent`, and `precedentVarianceAnalysis`.
+  * `post-audit-decision` (`UPDATE`): Validates issue keys (`^[A-Z][A-Z0-9]+-\d+$`), constructs valid multi-paragraph ADF comments via a 6-tier cascade (`api.asUser()` v3 internal → v3 standard → JSM internal → `api.asApp()` fallback), and persists `@forge/kvs` provenance recording the active `authMode`.
+
+### 🌐 Best Apps with Teamwork Graph Integration
+* **Curated GraphQL (`api.asUser().requestTeamworkGraph()`):** Uses `[company]_[operation]` GraphQL operation names (`dealdesk_twgPing`, `dealdesk_jiraContext`, `dealdesk_userWork`, `dealdesk_confPage`) targeting:
+  * `echo`
+  * `jiraSpaceWorkItems` (`id`, `key`, `summary`, `webUrl`, `status { name }`)
+  * `atlassianUserAssignedJiraWorkItems` & `atlassianUserRecentlyViewed` (`JiraWorkItem`, `ConfluencePage`)
+  * `confluencePageContributors` (`AtlassianUser`) & `confluencePageLinkedConfluencePages`
+* **Canonical ARI Builders (`buildAtlassianAris`):** Constructs `ari:cloud:jira:<cloudId>:issue/<issueId>`, `project/<projectId>`, `ari:cloud:identity::user/<accountId>`, and `ari:cloud:confluence:<cloudId>:page/<pageId>`.
+* **Relational Enrichment & Graceful Fallback:** Stitches `POST /rest/api/3/search/jql` and Confluence CQL results (attaching live `webUrl` links to tickets/pages) and falls back cleanly to `DEMO_PRECEDENTS_ENGINE` when sandboxes lack history.
+
+### 🔌 Best App with Atlassian MCP (`rovo:mcp`)
+* **Endpoint:** `https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29`
+* **Pre-configured Clients:**
+  * **VS Code (Copilot Agent Mode):** Pre-configured in [`.vscode/mcp.json`](.vscode/mcp.json) (`"type": "http"`). Verified end-to-end reviewing [`Acme_Renewal_Agreement.md`](Acme_Renewal_Agreement.md) and posting audit comment `84946` back to `CLSD-6`.
+  * **Claude Desktop / Cursor:** Full setup, tool schemas, and admin enablement steps documented in [`skill.md`](skill.md).
+* **Site Admin Requirement:** In `admin.atlassian.com` → **Apps → Platform experiences → Sites → `<site>` → Connected apps → `dealdesk-context-engine` → Details → Tools**, enable **"Expose tools to MCP-compatible apps"**.
+
+---
+
+## 5. Judge Quickstart & Multi-Scenario Test Guide
+
+1. **Open a Jira Issue** (e.g., `CLSD-6` in Jira / JSM) and open the **DealDesk Context & Risk Scorecard** panel.
+2. **Click `Initialize Demo Data`** in the top utility strip:
+   * Provisions **`FY26 Global Deal Desk & Pricing Guardrails`** in Confluence (if not already created).
+   * Persists demo state and `Acme Global Corp` precedent (`DEAL-104`, `DEAL-82`, `OPS-4421`) in `@forge/kvs`.
+3. **Explore the 5 Single-Line Views:**
+   * **`Overview`:** Full executive view combining all sections below the KPI & **Score Breakdown** header.
+   * **`Policy`:** Side-by-side Confluence policy compliance matrix with clickable `router.open()` link to the live Confluence page.
+   * **`Graph`:** **Relationship Intelligence** 6-node connected grid (`01 Account` → `06 Escalation Target`) plus **Approved Deal Precedent** and **Linked Support Incidents** (live Jira links clickable when discovered).
+   * **`Simulator`:** Interactive discount slider (`5%–35%`), payment terms selector (`Net-30` to `Net-90`), **Director Cap** / **Fast-Track** presets, 3 financial delta KPIs, optional **Approver / Negotiation Note**, and **`Post Counter-Offer & Record Audit`**.
+   * **`Audit`:** Displays persisted `@forge/kvs` decision provenance entries (`Actor`, `authMode`, `Policy`, `Records`, `Impact`, `Recommendation`).
+4. **Invoke the Rovo Agent:** Open **Ask Rovo** (or click **`+`** next to **Agent sessions** on the ticket), select **`DealDesk Context Copilot`**, and run any conversation starter.
+
+### Multi-Scenario Jira Test Tickets
+Create additional Jira issues in `CLSD` to verify dynamic multi-tier extraction (`extractDealTerms`) and live cross-issue JQL/TWG linking:
+
+| Scenario | Sample Jira Summary & Description | Expected Scorecard Result |
+|---|---|---|
+| **High Risk Escalation** | `Deal Request: Acme Global Corp - Cloud Enterprise 3-Year Renewal (28% Discount, Net-90)` *(Desc: `$250k ACV, 99.99% uptime`)* | Enterprise · **High Risk (46/100)** · CFO & VP Finance + Treasury & VP Legal + VP Engineering |
+| **Low Risk Fast-Track** | `Deal Request: Globex Corporation - Annual Enterprise Expansion (12% Discount, Net-30)` *(Desc: `$240k ACV, standard 99.9% SLA`)* | Enterprise · **Low Risk (100/100)** · `RevOps Auto-Approve` |
+| **Mid-Market Director** | `Deal Request: Initech Labs - Mid-Market Cloud Renewal (14% Discount, Net-45)` *(Desc: `$120k ACV`)* | Mid-Market · **Medium Risk (85/100)** · `VP / Sales Director` + `Commercial Finance Director` |
+| **Live Acme Precedent Link** | `Acme Global Corp - FY25 Cloud Renewal (18% Discount, Net-45)` *(Desc: `$210k ACV`)* | Discovered dynamically on `CLSD-6` via JQL/TWG with clickable Jira `ExternalLink` |
+
+---
+
+## 6. Repository Structure
 
 ```text
 dealdesk-context-engine/
-├── manifest.yml                      # Forge app configuration (UI, Rovo, MCP, Graph, nodejs22.x)
-├── package.json                      # Root backend dependencies (@forge/api, @forge/resolver)
-├── README.md                         # Architecture overview & judge quickstart guide
-├── skill.md                          # Open-source MCP skill for external AI clients
+├── .vscode/
+│   └── mcp.json                      # Pre-configured VS Code HTTP MCP server entry
+├── manifest.yml                      # Forge app manifest (jira:issuePanel, rovo:agent, action, rovo:mcp)
+├── package.json                      # Root scripts & Forge SDK dependencies (@forge/api, @forge/kvs, @forge/resolver)
+├── README.md                         # Complete architecture, math model, and quickstart documentation
+├── skill.md                          # MCP skill instructions & client configs (VS Code, Claude, Cursor)
+├── PRIVACY.md                        # Data handling, @forge/kvs storage, and scope disclosures
+├── Acme_Renewal_Agreement.md         # Sample off-Jira renewal order form for MCP redline testing
+├── DEMO_WALKTHROUGH.md               # Pre-recording checklist & shot-by-shot <3:00 demo script
+├── devpost_submission.md             # Codegeist 2026 Devpost submission write-up
+├── test/
+│   └── verifyScorecard.js            # 6-suite unit assertion runner (npm test)
 ├── src/
-│   ├── index.js                      # Main entry point exporting resolvers & action handlers
+│   ├── index.js                      # Forge backend exports (uiResolver + 3 action handlers)
 │   ├── resolvers/
-│   │   └── uiResolver.js             # Custom UI bridge functions (getScorecard, seedDemoData, etc.)
+│   │   └── uiResolver.js             # Custom UI resolver endpoints
 │   ├── actions/
-│   │   ├── fetchPolicy.js            # Rovo Action: Searches & parses Confluence pricing rules
-│   │   ├── queryGraph.js             # Rovo Action: Traverses Teamwork Graph for account history
-│   │   └── postDecision.js           # Rovo Action: 6-tier comment cascade with asUser() permissions
+│   │   ├── fetchPolicy.js            # Live Confluence CQL policy fetcher & action handler
+│   │   ├── queryGraph.js             # Customer history & variance analysis handler
+│   │   └── postDecision.js           # 6-tier ADF Jira comment cascade + @forge/kvs audit persistence
 │   ├── services/
-│   │   ├── teamworkGraphService.js   # GraphQL query engine + sanitized JQL/CQL relational stitcher
-│   │   ├── riskScoringEngine.js      # Deterministic mathematical compliance & margin calculator
-│   │   └── demoSeedService.js        # 1-Click judge environment seeder & sample data
+│   │   ├── teamworkGraphService.js   # Curated Teamwork Graph GraphQL + JQL/CQL stitcher & graph builder
+│   │   ├── riskScoringEngine.js      # Deterministic score, breakdown, routing & financial delta math
+│   │   └── demoSeedService.js        # Confluence policy seeder & @forge/kvs demo state helper
 │   └── utils/
-│       └── parser.js                 # Structured regex/ADF parser for tickets & Confluence tables
+│       └── parser.js                 # ADF plain-text extractor, multi-format deal parser & HTML table parser
 └── static/
-    └── dealdesk-ui/                  # React Custom UI Frontend (Atlassian Design System tokens)
+    └── dealdesk-ui/                  # React 18 + Vite Custom UI (Atlassian Design System styling)
         ├── package.json
         ├── vite.config.js
         ├── index.html
         └── src/
-            ├── main.jsx              # Application mount point
-            ├── App.jsx               # Dashboard container & navigation tabs
-            ├── styles.css            # Atlassian Design System styling
+            ├── main.jsx
+            ├── App.jsx               # Tab container, invoke bridge & 12s timeout fallback
+            ├── styles.css            # ADS tokens, single-line tabs, 3-col graph grid & tabular KPIs
             └── components/
-                ├── ErrorBoundary.jsx     # Fault-tolerant rendering safeguard
-                ├── RiskHeader.jsx        # Traffic-light badge, Explainable Breakdown & Approval Routing
-                ├── PolicyCheckTable.jsx  # Side-by-side comparison (Ticket vs Confluence Policy)
-                ├── GraphPrecedent.jsx    # Relationship Intelligence map + historical deals & incidents
-                ├── WhatIfSimulator.jsx   # Interactive slider + live Financial Impact delta calculator
-                ├── AuditTrailCard.jsx    # Decision provenance timeline backed by @forge/kvs
-                └── DemoSeederBanner.jsx  # 1-Click Judge Demo Seeder banner
+                ├── ErrorBoundary.jsx     # Fault-tolerant UI fallback boundary
+                ├── DemoSeederBanner.jsx  # Compact setup / re-seed strip
+                ├── RiskHeader.jsx        # KPI bar, Score Breakdown table & Required Approvers callout
+                ├── PolicyCheckTable.jsx  # Confluence compliance diff table & clickable source link
+                ├── GraphPrecedent.jsx    # 6-node Relationship Intelligence grid & precedent cards
+                ├── WhatIfSimulator.jsx   # Counter-offer slider, financial KPIs, reviewer note & audit CTA
+                └── AuditTrailCard.jsx    # Immutable @forge/kvs provenance history view
 ```
 
 ---
 
-## 6. Build & Deployment Instructions
+## 7. Build, Test & Deployment
 
 ### Prerequisites
-* Node.js v22.16+ (Note: `@forge/cli@14.2.0` runs on Node 22.16; `@forge/cli@15+` requires Node `>=22.23.4`)
-* Atlassian Forge CLI (`npm install -g @forge/cli@14.2.0` on Node 22.16, or `@forge/cli@latest` on Node `>=22.23.4`)
-* An Atlassian Cloud Developer Sandbox with Jira and Confluence
+* **Node.js `v22.16+`** *(Note: `@forge/cli@14.2.0` runs cleanly on Node `22.16.0`; `@forge/cli@15+` requires Node `>=22.23.4`.)*
+* **Atlassian Forge CLI** (`npm install -g @forge/cli@14.2.0`)
+* An Atlassian Cloud site with **Jira** and **Confluence** enabled.
 
-### 1. Build the Custom UI Frontend
+### Local Verification & Build
 ```bash
+# Install backend dependencies & run all 6 unit assertion suites
+npm install
+npm test
+
+# Build the React Custom UI bundle (outputs to static/dealdesk-ui/build)
 cd static/dealdesk-ui
 npm install
 npm run build
 cd ../..
 ```
 
-### 2. Install Backend Dependencies
+### Deploy & Install
 ```bash
-npm install
-```
-
-### 3. Deploy and Install with Forge CLI
-```bash
-# Log in to Atlassian Forge
 forge login
+forge deploy -e production
 
-# Register app if first time
-forge register
+# Install onto both Jira and Confluence on your target site
+forge install -e production -s <your-site>.atlassian.net -p jira --confirm-scopes
+forge install -e production -s <your-site>.atlassian.net -p confluence --confirm-scopes
 
-# Deploy to development or production environment
-forge deploy
-
-# Install or upgrade scopes onto your Atlassian site (interactive site prompt)
-forge install
-forge install --upgrade
-```
-
-### 4. Live Development & Tunneling
-```bash
-forge tunnel
+# Verify active installations and runtime logs
+forge install list
+forge logs -e production -n 25
 ```
 
 ---
 
-## 7. Security & Compliance
-* **Strict Least-Privilege Scopes:** Requests Jira/Confluence work & content scopes, `@forge/kvs` (`storage:app`), and granular Teamwork Graph scopes (`read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:project:jira`, `read:graph:space:confluence`).
-* **User-Context Enforcement:** All auditable actions and Teamwork Graph queries use `api.asUser()` so the executing user's identity and ACL boundaries are strictly preserved.
-* **No External Data Exfiltration:** All deterministic scoring and graph analysis runs within the Atlassian Forge Node.js sandbox (`RUNS_ON_ATLASSIAN`).
+## 8. Security & Privacy Summary
+* **Strict Least-Privilege Scopes:** Requests only required Jira work scopes, Confluence read/search/page scopes, `@forge/kvs` (`storage:app`), and granular Teamwork Graph read scopes (`read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:project:jira`, `read:graph:space:confluence`).
+* **User-Context Priority (`api.asUser()`):** Teamwork Graph queries, Confluence reads, Jira JQL searches, and audit comments execute under the acting user's permissions (`api.asApp()` is only used as a documented fallback when posting comments, recorded explicitly in audit provenance).
+* **Input Sanitization & Bounds Checks:** JQL queries strip quotes/backslashes, issue keys validate against `/^[A-Z][A-Z0-9]+-\d+$/`, rationale payloads cap at 10,000 characters, and ACV regex matching excludes SLA numbers.
+* **Zero External Data Egress:** Runs completely inside Atlassian Forge (`RUNS_ON_ATLASSIAN`). See [`PRIVACY.md`](PRIVACY.md) for storage details.
