@@ -396,6 +396,7 @@ export async function postDecisionHandler(payload) {
       };
 
       await recordAuditProvenance(issueKey, auditEntry);
+      console.info('DealDesk: postDecisionHandler completed:', JSON.stringify({ issueKey, commentId: commentData.id, riskLevel, authMode, workflowActions }));
 
       return {
         success: true,

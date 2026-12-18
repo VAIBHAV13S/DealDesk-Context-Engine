@@ -15,8 +15,8 @@ assert.equal(policies[0].cfoEscalationDiscount, policies[0].maxDirectorCapDiscou
 
 const sampleHtml = `
 <table>
-  <tr><th>Tier</th><th>ACV</th><th>Auto</th><th>Director</th><th>Terms</th><th>SLA</th></tr>
-  <tr><td><strong>Enterprise</strong></td><td>$200k+</td><td>≤ 15%</td><td>≤ 20%</td><td>Net-30</td><td>99.9%</td></tr>
+  <tr data-table-row-id="hdr"><th data-colwidth="120">Tier</th><th>ACV</th><th>Auto</th><th>Director</th><th>Terms</th><th>SLA</th></tr>
+  <tr data-table-row-id="ent"><td><p><strong>Enterprise</strong></p></td><td><p>$200k+</p></td><td><p>&le; 15%</p></td><td><p>≤ 20%</p></td><td><p>Net-30</p></td><td><p>99.9%</p></td></tr>
 </table>`;
 const parsedHtml = parsePolicyTable(sampleHtml);
 assert.equal(parsedHtml[0].maxAutoApprovalDiscount, 15);

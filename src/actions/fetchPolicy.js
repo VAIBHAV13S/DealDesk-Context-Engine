@@ -27,39 +27,70 @@ export async function fetchLivePolicies({ domain = 'Deal Desk', asApp = false } 
   let pageVersion = null;
   let source = 'BASELINE_POLICY_MATRIX';
 
-  const requestConf = (path) => (asApp ? api.asApp() : api.asUser()).requestConfluence(path);
+  const targetTitle = isProcurement ? PROCUREMENT_POLICY_TITLE : SAMPLE_POLICY_TITLE;
+  const callConf = async (path) => {
+    const res = await (asApp ? api.asApp() : api.asUser()).requestConfluence(path).catch(() => null);
+    if ((!res || res.status !== 200) && !asApp) {
+      return api.asApp().requestConfluence(path).catch(() => null);
+    }
+    return res;
+  };
 
   try {
-    const cql = isProcurement
-      ? `title ~ "${PROCUREMENT_POLICY_TITLE}" OR text ~ "Procurement Approval" OR text ~ "Vendor Spend"`
-      : `title ~ "${SAMPLE_POLICY_TITLE}" OR text ~ "Deal Desk" OR text ~ "Discount Approval Matrix"`;
-    let searchRes = await requestConf(
-      route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage,version`
-    ).catch(() => null);
-
-    if ((!searchRes || searchRes.status !== 200) && !asApp) {
-      searchRes = await api.asApp().requestConfluence(
-        route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage,version`
-      ).catch(() => null);
-    }
-
-    if (searchRes && searchRes.status === 200) {
-      const searchData = await searchRes.json();
-      const page = searchData.results?.[0];
-
+    // 1. Direct v2 lookup by exact title (zero search-index lag after Confluence edits)
+    const v2Res = await callConf(
+      route`/wiki/api/v2/pages?title=${targetTitle}&status=current&body-format=storage`
+    );
+    if (v2Res && v2Res.status === 200) {
+      const v2Data = await v2Res.json();
+      const page = v2Data.results?.[0];
       if (page) {
         pageId = page.id || null;
         pageTitle = page.title || pageTitle;
         pageVersion = page.version?.number || null;
         const webui = page._links?.webui;
-        const base = searchData._links?.base;
+        const base = v2Data._links?.base;
         if (webui) {
-          pageUrl = base ? `${base}${webui}` : (webui.startsWith('/wiki') ? webui : `/wiki${webui}`);
+          pageUrl = base
+            ? (webui.startsWith('/wiki') && base.endsWith('/wiki') ? `${base}${webui.slice(5)}` : `${base}${webui}`)
+            : (webui.startsWith('/wiki') ? webui : `/wiki${webui}`);
         }
         const pageHtml = page.body?.storage?.value || '';
         policies = parsePolicyTable(pageHtml);
-        source = 'LIVE_CONFLUENCE_CQL';
+        source = 'LIVE_CONFLUENCE_V2';
       }
+    }
+
+    // 2. Fallback to CQL search if exact title was renamed or stored elsewhere
+    if (!pageId) {
+      const cql = isProcurement
+        ? `title ~ "${PROCUREMENT_POLICY_TITLE}" OR text ~ "Procurement Approval" OR text ~ "Vendor Spend"`
+        : `title ~ "${SAMPLE_POLICY_TITLE}" OR text ~ "Deal Desk" OR text ~ "Discount Approval Matrix"`;
+      const searchRes = await callConf(
+        route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage,version`
+      );
+
+      if (searchRes && searchRes.status === 200) {
+        const searchData = await searchRes.json();
+        const page = searchData.results?.[0];
+
+        if (page) {
+          pageId = page.id || null;
+          pageTitle = page.title || pageTitle;
+          pageVersion = page.version?.number || null;
+          const webui = page._links?.webui;
+          const base = searchData._links?.base;
+          if (webui) {
+            pageUrl = base ? `${base}${webui}` : (webui.startsWith('/wiki') ? webui : `/wiki${webui}`);
+          }
+          const pageHtml = page.body?.storage?.value || '';
+          policies = parsePolicyTable(pageHtml);
+          source = 'LIVE_CONFLUENCE_CQL';
+        }
+      }
+    }
+    if (pageId) {
+      console.info('Live policy resolved:', JSON.stringify({ pageTitle, pageVersion, source, topTier: policies[0] }));
     }
   } catch (confErr) {
     console.info('Confluence live policy search fallback used:', confErr.message);

@@ -200,16 +200,24 @@ export function parsePolicyTable(pageContent) {
   }
 
   try {
-    const rows = pageContent.match(/<tr>[\s\S]*?<\/tr>/gi);
+    const rows = pageContent.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi);
     if (!rows || rows.length < 2) {
       return defaultPolicies;
     }
 
     const parsed = [];
     for (let i = 1; i < rows.length; i++) {
-      const cells = rows[i].match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi);
+      const cells = rows[i].match(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi);
       if (cells && cells.length >= 4) {
-        const cleanCells = cells.map(c => c.replace(/<\/?[^>]+(>|$)/g, '').replace(/&nbsp;/gi, ' ').trim());
+        const cleanCells = cells.map(c =>
+          c
+            .replace(/<\/?[^>]+(>|$)/g, '')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&amp;/gi, '&')
+            .trim()
+        );
         const tierName = cleanCells[0] || 'Enterprise';
         const matchingDefault = defaultPolicies.find(d => d.tier.toLowerCase() === tierName.toLowerCase()) || defaultPolicies[0];
         const autoCap = parseCellNumber(cleanCells[2], matchingDefault.maxAutoApprovalDiscount);
