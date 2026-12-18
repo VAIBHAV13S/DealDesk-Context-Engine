@@ -42,6 +42,8 @@ Every business approval in Jira Service Management (JSM)—sales discount except
 
 ## 2. One-Engine Architecture
 
+![DealDesk Context Engine Architecture](docs/architecture.svg)
+
 ```text
 +-----------------------------------------------------------------------------------+
 |                        FOUR INTERFACES · ONE POLICY & GRAPH ENGINE                |
@@ -121,6 +123,35 @@ Anchors list price to net ACV and requested discount ($\text{List} = \frac{\text
   * Gross Margin Gain: **`69.4%` → `72.5%` (`+3.1%`)**
   * Cash Timing (DSO): **`60 days faster`** (`Net-90` → `Net-30`)
   * **Fast-Track (`15% / Net-30`):** Score **`100/100` (`LOW`)**, **`+$45,139 / yr`** (**`+$135,417`** 3-yr TCV).
+
+---
+
+## 3B. Trust & Governance Model
+
+![DealDesk Trust & Governance Model](docs/trust-model.svg)
+
+Enterprise approval tooling depends on predictable guardrails:
+1. **Deterministic Scoring (No Opaque AI Verdicts):** Every risk score, penalty point, gross margin, and DSO cash delta is computed deterministically in [`riskScoringEngine.js`](src/services/riskScoringEngine.js). Rovo and external LLMs never invent financial math.
+2. **Permission-Aware Execution (`api.asUser()`):** Custom UI resolvers, Teamwork Graph queries, Rovo actions, external MCP (OAuth 2.1), and Simulator actions execute under the acting user's Atlassian ACLs (`api.asApp()` is strictly scoped to async `avi:jira:created:issue` triggers and documented fallbacks, logged transparently as `authMode`).
+3. **Immutable Decision Provenance (`@forge/kvs`):** Every review records requester, actor, live Confluence policy title, precedent keys, financial impact summary, Jira comment ID, and applied workflow actions.
+4. **Human-in-the-Loop Boundary (What the Agent Never Does Alone):** **`DealDesk Context Copilot`** (`rovo:agent`) and external MCP clients **recommend, evaluate, and record review notes** — they **never** grant final commercial approval, commit contract terms, or modify Confluence policy guardrails on their own.
+5. **Runs on Atlassian Hosting:** Verified `RUNS_ON_ATLASSIAN` deployment (`nodejs22.x` + `@forge/kvs`), with zero external backend servers or customer data egress.
+
+---
+
+## 3C. Author Evaluation & 20-Case Benchmark Suite
+
+To verify generalization, consistency, and latency before submission, we implemented an automated 20-ticket evaluation suite ([`test/benchmarkEvaluation.js`](test/benchmarkEvaluation.js), runnable via `npm run benchmark`) covering **8 Enterprise Deal Desk**, **6 Mid-Market/SMB Deal**, **4 Procurement/Vendor**, and **2 Non-Policy Control** Jira issues against our live policy tables:
+
+| Benchmark Metric (`npm run benchmark`) | Observed Result | Notes |
+|---|---|---|
+| **Trigger Filter Precision** | **`20 / 20 (100.0%)`** | `18/18` deal & procurement tickets matched; `2/2` engineering tasks (`BENCH-19`, `BENCH-20`) skipped with zero noise |
+| **Domain & Tier Extraction** | **`18 / 18 (100.0%)`** | Accurately separated Deal Desk (`Enterprise`/`Mid-Market`/`SMB`) vs. Procurement (`Cloud Infrastructure`/`SaaS Software`/`Consulting Services`) |
+| **Deterministic Risk Classification** | **`18 / 18 (100.0%)`** | Exact expected `HIGH` / `MEDIUM` / `LOW` classification across discount, payment term, and open P1 incident permutations |
+| **Primary Approver Routing Match** | **`18 / 18 (100.0%)`** | Exact expected route match including `Net-45` Procurement standard compliance (`BENCH-18` → `RevOps Auto-Approve`) |
+| **Total Engine Evaluation CPU Time** | **`6.13 ms`** (`0.300 ms` avg · `3.258 ms` p95) | Measured across all 20 cases in Node 22 (`performance.now()`) |
+
+* **Author Before/After Comparison (Our Own Test):** Gathering policy caps across Confluence spaces, searching Jira for past customer concessions/incidents, and posting formatted review notes + workflow labels manually across 3+ tabs took several minutes in our walkthrough, whereas in our live `production` tests (`CLSD-6`, `CLSD-7`, `CLSD-8`) the `avi:jira:created:issue` trigger triaged and posted internal scorecards in a few seconds and the in-panel Scorecard + Simulator surfaced the entire breakdown instantaneously on issue open.
 
 ---
 
@@ -212,10 +243,11 @@ dealdesk-context-engine/
 * **Atlassian Forge CLI** (`npm install -g @forge/cli@14.2.0`)
 * An Atlassian Cloud site with **Jira** and **Confluence** enabled.
 
-### Local Verification & Build
+### Local Verification, Benchmark & Build
 ```bash
 npm install
 npm test
+npm run benchmark
 
 cd static/dealdesk-ui
 npm install

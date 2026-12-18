@@ -221,7 +221,7 @@ export default function WhatIfSimulator({
         <div className="slider-group">
           <div className="slider-header">
             <span>Discount</span>
-            <span style={{ color: discount > dDirectorCap ? '#ae2e24' : '#216e4e', fontSize: '13px' }}>
+            <span style={{ color: discount > dDirectorCap ? 'var(--ds-danger-text)' : 'var(--ds-success-text)', fontSize: '13px' }}>
               {discount}%
             </span>
           </div>
@@ -233,8 +233,9 @@ export default function WhatIfSimulator({
             value={discount}
             onChange={(e) => setDiscount(Number(e.target.value))}
             className="slider-input"
+            aria-label="Counter-offer discount percentage"
           />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#626f86' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--ds-text-subtlest)' }}>
             <span>5%</span>
             <span>{dMax}% Auto</span>
             <span>{dDirectorCap}% Dir</span>
@@ -246,7 +247,7 @@ export default function WhatIfSimulator({
         <div className="slider-group">
           <div className="slider-header">
             <span>Payment Terms</span>
-            <span style={{ color: terms !== 'Net-30' ? '#a54800' : '#216e4e', fontSize: '13px' }}>
+            <span style={{ color: terms !== stdTerms ? 'var(--ds-warning)' : 'var(--ds-success-text)', fontSize: '13px' }}>
               {terms}
             </span>
           </div>
@@ -254,13 +255,14 @@ export default function WhatIfSimulator({
             className="ads-select"
             value={terms}
             onChange={(e) => setTerms(e.target.value)}
+            aria-label="Counter-offer payment terms"
           >
             <option value="Net-30">Net-30 (Standard Policy Floor)</option>
             <option value="Net-45">Net-45 (Director Concession)</option>
             <option value="Net-60">Net-60 (Treasury Exception)</option>
             <option value="Net-90">Net-90 (Policy Breach)</option>
           </select>
-          <div style={{ fontSize: '10px', color: '#626f86' }}>
+          <div style={{ fontSize: '10px', color: 'var(--ds-text-subtlest)' }}>
             Standard guardrail: {stdTerms}
           </div>
         </div>
@@ -275,7 +277,7 @@ export default function WhatIfSimulator({
           <strong className={annualRevenueSaved > 0 ? 'highlight-success' : annualRevenueSaved < 0 ? 'highlight-danger' : ''}>
             {annualRevenueSaved === 0 ? '$0' : `${fmtUsd(annualRevenueSaved)} / yr`}
           </strong>
-          <span style={{ fontSize: '11px', color: '#626f86' }}>
+          <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>
             {threeYearTcvSaved === 0 ? 'No change vs request' : `3-Yr TCV: ${fmtUsd(threeYearTcvSaved)}`}
           </span>
         </div>
@@ -285,17 +287,17 @@ export default function WhatIfSimulator({
           <strong className={simMarginPct >= reqMarginPct ? 'highlight-success' : 'highlight-danger'}>
             {simMarginPct}%{marginPctDelta !== 0 ? ` (${marginPctDelta > 0 ? `+${marginPctDelta}` : marginPctDelta}%)` : ''}
           </strong>
-          <span style={{ fontSize: '11px', color: '#626f86' }}>
+          <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>
             ${Math.round(simMarginDollar).toLocaleString('en-US')}/yr net margin
           </span>
         </div>
 
         <div className="financial-kpi">
           <span className="financial-kpi-label">Cash Timing (DSO)</span>
-          <strong style={{ color: dsoSavedDays > 0 ? '#216e4e' : dsoSavedDays < 0 ? '#ae2e24' : '#172b4d' }}>
+          <strong style={{ color: dsoSavedDays > 0 ? 'var(--ds-success-text)' : dsoSavedDays < 0 ? 'var(--ds-danger-text)' : 'var(--ds-text)' }}>
             {dsoSavedDays > 0 ? `${dsoSavedDays}d faster` : dsoSavedDays < 0 ? `${Math.abs(dsoSavedDays)}d slower` : `${TERMS_DAYS[terms] ?? 30} days`}
           </strong>
-          <span style={{ fontSize: '11px', color: '#626f86' }}>
+          <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>
             {reqTerms} → {terms}
           </span>
         </div>
@@ -306,12 +308,12 @@ export default function WhatIfSimulator({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 600 }}>Simulated Score: {currentScore}/100</span>
-            <span style={{ fontSize: '11px', color: '#626f86' }}>
+            <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>
               (−{discountPenalty} disc · −{termsPenalty} terms · −{incidentsPenalty} inc)
             </span>
           </div>
-          <div style={{ fontSize: '11px', color: '#44546f', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-            <Route size={11} color="#0c66e4" />
+          <div style={{ fontSize: '11px', color: 'var(--ds-text-subtle)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+            <Route size={11} color="var(--ds-primary)" />
             <span>Route: <strong>{simRouteText}</strong></span>
           </div>
         </div>
@@ -323,7 +325,7 @@ export default function WhatIfSimulator({
       <div style={{ marginBottom: '10px' }}>
         <label
           htmlFor="dealdesk-reviewer-note"
-          style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#44546f', marginBottom: '4px' }}
+          style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--ds-text-subtle)', marginBottom: '4px' }}
         >
           Approver / Negotiation Note (Optional)
         </label>
@@ -339,17 +341,20 @@ export default function WhatIfSimulator({
       </div>
 
       {postResult && (
-        <div style={{
-          padding: '8px 10px',
-          backgroundColor: postResult.ok ? '#dcfff1' : '#ffeceb',
-          color: postResult.ok ? '#216e4e' : '#ae2e24',
-          borderRadius: '4px',
-          fontSize: '12px',
-          marginBottom: '10px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px'
-        }}>
+        <div
+          role="status"
+          style={{
+            padding: '8px 10px',
+            backgroundColor: postResult.ok ? 'var(--ds-success-subtle)' : 'var(--ds-danger-subtle)',
+            color: postResult.ok ? 'var(--ds-success-text)' : 'var(--ds-danger-text)',
+            borderRadius: '4px',
+            fontSize: '12px',
+            marginBottom: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
           {postResult.ok ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
           <span>{postResult.text}</span>
         </div>

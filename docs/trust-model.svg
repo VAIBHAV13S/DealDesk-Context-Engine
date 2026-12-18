@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="trustBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7f8f9"/>
+      <stop offset="100%" stop-color="#eef5f1"/>
+    </linearGradient>
+    <filter id="tShadow" x="-4%" y="-6%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#091e42" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect width="1120" height="460" rx="14" fill="url(#trustBg)"/>
+  <text x="560" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#172b4d">Enterprise Trust &amp; Governance Model</text>
+  <text x="560" y="66" text-anchor="middle" font-size="13" fill="#44546f">Built for Finance, Legal, and Procurement Auditability — Deterministic Math + Scoped Permissions + Human Authority</text>
+
+  <!-- 5 Governance Pillars -->
+  <g filter="url(#tShadow)">
+    <rect x="36" y="92" width="198" height="174" rx="10" fill="#ffffff" stroke="#85b8ff" stroke-width="1.5"/>
+    <text x="52" y="122" font-size="11" font-weight="700" fill="#0c66e4">PILLAR 1</text>
+    <text x="52" y="144" font-size="14" font-weight="700" fill="#172b4d">Deterministic Math</text>
+    <text x="52" y="168" font-size="11.5" fill="#44546f">Every score, margin &amp;</text>
+    <text x="52" y="186" font-size="11.5" fill="#44546f">DSO delta comes from</text>
+    <text x="52" y="204" font-size="11.5" fill="#44546f">pure JS equations—no</text>
+    <text x="52" y="222" font-size="11.5" fill="#44546f">opaque LLM scores or</text>
+    <text x="52" y="240" font-size="11.5" fill="#44546f">hallucinated discounts.</text>
+  </g>
+
+  <g filter="url(#tShadow)">
+    <rect x="249" y="92" width="198" height="174" rx="10" fill="#ffffff" stroke="#7ee2b8" stroke-width="1.5"/>
+    <text x="265" y="122" font-size="11" font-weight="700" fill="#1f845a">PILLAR 2</text>
+    <text x="265" y="144" font-size="14" font-weight="700" fill="#172b4d">api.asUser() RBAC</text>
+    <text x="265" y="168" font-size="11.5" fill="#44546f">UI, Rovo, Teamwork Graph</text>
+    <text x="265" y="186" font-size="11.5" fill="#44546f">&amp; MCP (OAuth 2.1) honor</text>
+    <text x="265" y="204" font-size="11.5" fill="#44546f">each user's Jira/Confluence</text>
+    <text x="265" y="222" font-size="11.5" fill="#44546f">ACLs. Auth mode logged</text>
+    <text x="265" y="240" font-size="11.5" fill="#44546f">on every audit entry.</text>
+  </g>
+
+  <g filter="url(#tShadow)">
+    <rect x="462" y="92" width="198" height="174" rx="10" fill="#ffffff" stroke="#b8acf6" stroke-width="1.5"/>
+    <text x="478" y="122" font-size="11" font-weight="700" fill="#6e5dc6">PILLAR 3</text>
+    <text x="478" y="144" font-size="14" font-weight="700" fill="#172b4d">Full Audit Provenance</text>
+    <text x="478" y="168" font-size="11.5" fill="#44546f">Records requester, actor,</text>
+    <text x="478" y="186" font-size="11.5" fill="#44546f">live Confluence policy,</text>
+    <text x="478" y="204" font-size="11.5" fill="#44546f">checked precedent keys,</text>
+    <text x="478" y="222" font-size="11.5" fill="#44546f">workflow actions &amp; ID in</text>
+    <text x="478" y="240" font-size="11.5" fill="#44546f">JSM internal notes + KVS.</text>
+  </g>
+
+  <g filter="url(#tShadow)">
+    <rect x="675" y="92" width="198" height="174" rx="10" fill="#ffffff" stroke="#f8e6a0" stroke-width="1.5"/>
+    <text x="691" y="122" font-size="11" font-weight="700" fill="#974f0c">PILLAR 4</text>
+    <text x="691" y="144" font-size="14" font-weight="700" fill="#172b4d">Human-in-the-Loop</text>
+    <text x="691" y="168" font-size="11.5" fill="#44546f">Human approvers review</text>
+    <text x="691" y="186" font-size="11.5" fill="#44546f">counter-offers, add final</text>
+    <text x="691" y="204" font-size="11.5" fill="#44546f">negotiation notes, and</text>
+    <text x="691" y="222" font-size="11.5" fill="#44546f">retain authority over all</text>
+    <text x="691" y="240" font-size="11.5" fill="#44546f">commercial commitments.</text>
+  </g>
+
+  <g filter="url(#tShadow)">
+    <rect x="888" y="92" width="196" height="174" rx="10" fill="#ffffff" stroke="#9dd9ee" stroke-width="1.5"/>
+    <text x="904" y="122" font-size="11" font-weight="700" fill="#227d9b">PILLAR 5</text>
+    <text x="904" y="144" font-size="14" font-weight="700" fill="#172b4d">Runs on Atlassian</text>
+    <text x="904" y="168" font-size="11.5" fill="#44546f">100% Forge hosted runtime</text>
+    <text x="904" y="186" font-size="11.5" fill="#44546f">&amp; @forge/kvs storage.</text>
+    <text x="904" y="204" font-size="11.5" fill="#44546f">Zero third-party servers,</text>
+    <text x="904" y="222" font-size="11.5" fill="#44546f">zero customer egress,</text>
+    <text x="904" y="240" font-size="11.5" fill="#44546f">14 minimal Forge scopes.</text>
+  </g>
+
+  <!-- Hard Boundary Callout -->
+  <g filter="url(#tShadow)">
+    <rect x="36" y="294" width="1048" height="132" rx="10" fill="#172b4d"/>
+    <text x="60" y="328" font-size="14" font-weight="700" fill="#fd9891">EXPLICIT GUARDRAIL: WHAT THE AGENT NEVER DOES ON ITS OWN</text>
+    <text x="60" y="356" font-size="12.5" fill="#dee4ea">• DealDesk Context Copilot (Rovo) and External MCP clients NEVER approve contracts, execute pricing signatures, or change Confluence policies autonomously.</text>
+    <text x="60" y="380" font-size="12.5" fill="#dee4ea">• Agents assemble evidence, compute policy compliance, propose compliant counter-offers, and log review notes ONLY when asked or triggered.</text>
+    <text x="60" y="404" font-size="12.5" fill="#7ee2b8" font-weight="600">✓ Principle: The Engine &amp; Agents recommend and record — an authorized human approves.</text>
+  </g>
+</svg>

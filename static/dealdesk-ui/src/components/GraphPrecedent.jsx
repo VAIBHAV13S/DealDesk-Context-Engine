@@ -90,12 +90,12 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
         </span>
       </div>
 
-      <div style={{ fontSize: '11px', color: '#626f86', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+      <div style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
         <span>
-          Account Owner: <strong style={{ color: '#172b4d' }}>{accountOwner || 'Sarah Jenkins (VP Enterprise Sales)'}</strong>
+          Account Owner: <strong style={{ color: 'var(--ds-text)' }}>{accountOwner || 'Sarah Jenkins (VP Enterprise Sales)'}</strong>
         </span>
         {(teamworkGraphTelemetry?.twgConnected || linkedPolicies.length > 0 || policyContributors.length > 0) && (
-          <span style={{ fontSize: '11px', color: '#44546f' }}>
+          <span style={{ fontSize: '11px', color: 'var(--ds-text-subtle)' }}>
             {teamworkGraphTelemetry?.twgConnected
               ? `TWG Queries: ${teamworkGraphTelemetry.curatedQueriesExecuted?.join(', ') || 'active'}`
               : `${linkedPolicies.length} linked Confluence policy`}
@@ -137,7 +137,7 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
       <div className="precedent-columns">
         {/* Historical Deals Column */}
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#44546f', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ds-text-subtle)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <History size={12} /> Approved Deal Precedent ({historicalDeals.length})
           </div>
           <div className="timeline-list">
@@ -152,27 +152,27 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
                   <div className="timeline-info">
                     <span className="timeline-title">
                       {deal.key}: {deal.summary}
-                      {deal.webUrl && <ExternalLink size={10} style={{ display: 'inline', marginLeft: '4px', color: '#0c66e4' }} />}
+                      {deal.webUrl && <ExternalLink size={10} style={{ display: 'inline', marginLeft: '4px', color: 'var(--ds-primary)' }} />}
                     </span>
                     <span className="timeline-meta">
                       <UserCheck size={10} style={{ display: 'inline', marginRight: '3px' }} />
                       {deal.approver} ({deal.date || 'Past Cycle'})
                     </span>
                   </div>
-                  <span className="timeline-badge" style={{ backgroundColor: '#dcfff1', color: '#216e4e' }}>
+                  <span className="timeline-badge" style={{ backgroundColor: 'var(--ds-success-subtle)', color: 'var(--ds-success-text)' }}>
                     {deal.discount}% · {deal.terms || 'Net-30'}
                   </span>
                 </div>
               ))
             ) : (
-              <div style={{ fontSize: '11px', color: '#626f86' }}>No prior deal records discovered.</div>
+              <div style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>No prior deal records discovered.</div>
             )}
           </div>
         </div>
 
         {/* Linked Support Escalations Column */}
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#44546f', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ds-text-subtle)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <AlertOctagon size={12} /> Linked Support Incidents ({linkedIncidents.length})
           </div>
           <div className="timeline-list">
@@ -187,7 +187,7 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
                   <div className="timeline-info">
                     <span className="timeline-title">
                       {inc.key}: {inc.summary}
-                      {inc.webUrl && <ExternalLink size={10} style={{ display: 'inline', marginLeft: '4px', color: '#0c66e4' }} />}
+                      {inc.webUrl && <ExternalLink size={10} style={{ display: 'inline', marginLeft: '4px', color: 'var(--ds-primary)' }} />}
                     </span>
                     <span className="timeline-meta">
                       Severity: {inc.severity}
@@ -196,8 +196,8 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
                   <span
                     className="timeline-badge"
                     style={{
-                      backgroundColor: inc.status === 'Resolved' ? '#dcfff1' : '#ffeceb',
-                      color: inc.status === 'Resolved' ? '#216e4e' : '#ae2e24',
+                      backgroundColor: inc.status === 'Resolved' ? 'var(--ds-success-subtle)' : 'var(--ds-danger-subtle)',
+                      color: inc.status === 'Resolved' ? 'var(--ds-success-text)' : 'var(--ds-danger-text)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '3px'
@@ -209,7 +209,7 @@ export default function GraphPrecedent({ graphContext, approvalRouting }) {
                 </div>
               ))
             ) : (
-              <div style={{ fontSize: '11px', color: '#626f86' }}>No linked incidents detected.</div>
+              <div style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>No linked incidents detected.</div>
             )}
           </div>
         </div>

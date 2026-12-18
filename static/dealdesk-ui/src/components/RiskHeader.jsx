@@ -120,11 +120,11 @@ export default function RiskHeader({ issueKey, dealTerms, scorecard }) {
       {(primaryWarning || approvalRouting?.routes?.length > 0) && (
         <div className={`warning-callout ${riskClass}`}>
           {isHigh ? (
-            <ShieldAlert size={16} color="#c9372c" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <ShieldAlert size={16} color="var(--ds-danger)" style={{ flexShrink: 0, marginTop: '1px' }} />
           ) : isMedium ? (
-            <AlertTriangle size={16} color="#a54800" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <AlertTriangle size={16} color="var(--ds-warning)" style={{ flexShrink: 0, marginTop: '1px' }} />
           ) : (
-            <ShieldCheck size={16} color="#1f845a" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <ShieldCheck size={16} color="var(--ds-success)" style={{ flexShrink: 0, marginTop: '1px' }} />
           )}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div>
@@ -132,7 +132,7 @@ export default function RiskHeader({ issueKey, dealTerms, scorecard }) {
             </div>
             {approvalRouting?.routes?.length > 0 && (
               <div className="callout-routes">
-                <span style={{ fontSize: '11px', color: '#44546f', fontWeight: 600 }}>Required Approvers:</span>
+                <span style={{ fontSize: '11px', color: 'var(--ds-text-subtle)', fontWeight: 600 }}>Required Approvers:</span>
                 {approvalRouting.routes.map((r, i) => (
                   <span key={i} className="route-badge" title={r.reason}>
                     {r.role}
@@ -146,12 +146,12 @@ export default function RiskHeader({ issueKey, dealTerms, scorecard }) {
 
       <div className="rovo-inline-hint">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-          <Bot size={13} color="#0c66e4" />
+          <Bot size={13} color="var(--ds-primary)" />
           <span>
             Need a deeper memo? Open <strong>Ask Rovo</strong> and select <strong>DealDesk Context Copilot</strong>.
           </span>
         </span>
-        <span style={{ color: '#626f86', whiteSpace: 'nowrap' }}>Rovo + MCP Enabled</span>
+        <span style={{ color: 'var(--ds-text-subtlest)', whiteSpace: 'nowrap' }}>Rovo + MCP Enabled</span>
       </div>
     </div>
   );

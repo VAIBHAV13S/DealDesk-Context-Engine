@@ -119,18 +119,22 @@ export function computeApprovalRouting({
     });
   }
 
-  if (normalizedTerms === 'Net-60' || normalizedTerms === 'Net-90' || normalizedTerms === 'Net-120') {
+  const stdTerms = effectivePolicy.standardPaymentTerms || 'Net-30';
+  const stdDays = TERMS_DAYS[stdTerms] ?? 30;
+  const reqDays = TERMS_DAYS[normalizedTerms] ?? 30;
+
+  if (reqDays > stdDays && (normalizedTerms === 'Net-60' || normalizedTerms === 'Net-90' || normalizedTerms === 'Net-120')) {
     routes.push({
       role: 'Treasury & VP Legal',
       ownerHint: 'Commercial Legal & Treasury',
-      reason: `Payment terms (${normalizedTerms}) exceed Net-45 exception ceiling`,
+      reason: `Payment terms (${normalizedTerms}) exceed ${stdTerms} policy ceiling`,
       urgency: 'high'
     });
-  } else if (normalizedTerms === 'Net-45') {
+  } else if (reqDays > stdDays && normalizedTerms === 'Net-45') {
     routes.push({
       role: 'Commercial Finance Director',
       ownerHint: pastApprover || 'Finance Director',
-      reason: 'Net-45 working capital concession',
+      reason: `Net-45 working capital concession (above ${stdTerms} standard)`,
       urgency: 'medium'
     });
   }

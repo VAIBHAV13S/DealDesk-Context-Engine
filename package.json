@@ -6,7 +6,8 @@
   "main": "src/index.js",
   "license": "MIT",
   "scripts": {
-    "test": "node test/verifyScorecard.js"
+    "test": "node test/verifyScorecard.js",
+    "benchmark": "node test/benchmarkEvaluation.js"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

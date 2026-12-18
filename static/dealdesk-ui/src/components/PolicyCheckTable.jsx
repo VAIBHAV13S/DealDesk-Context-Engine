@@ -97,7 +97,7 @@ export default function PolicyCheckTable({ dealTerms, policyRule, confluencePoli
               <tr key={index}>
                 <td><strong>{row.metric}</strong></td>
                 <td>{row.requested}</td>
-                <td style={{ color: '#44546f' }}>{row.policy}</td>
+                <td style={{ color: 'var(--ds-text-subtle)' }}>{row.policy}</td>
                 <td>
                   <span className={`policy-status-tag ${row.status}`}>
                     {row.status === 'breach' ? <X size={10} /> :

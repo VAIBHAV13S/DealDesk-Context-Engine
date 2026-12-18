@@ -7,7 +7,7 @@
   --ds-border-subtle: #ebecf0;
   --ds-text: #172b4d;
   --ds-text-subtle: #44546f;
-  --ds-text-subtlest: #626f86;
+  --ds-text-subtlest: #5e6c84;
   --ds-text-inverse: #ffffff;
   --ds-primary: #0c66e4;
   --ds-primary-hover: #0055cc;
@@ -16,7 +16,7 @@
   --ds-success-text: #216e4e;
   --ds-success-subtle: #dcfff1;
   --ds-success-border: #baf3db;
-  --ds-warning: #a54800;
+  --ds-warning: #974f0c;
   --ds-warning-subtle: #fff7d6;
   --ds-warning-border: #f8e6a0;
   --ds-danger: #c9372c;
@@ -26,6 +26,65 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --shadow-card: 0 1px 1px rgba(9, 30, 66, 0.08), 0 0 1px rgba(9, 30, 66, 0.24);
+}
+
+/* Atlassian Dark Mode Support (via view.theme.enable() or OS preference) */
+[data-color-mode='dark'] {
+  --ds-surface: #1d2125;
+  --ds-surface-sunken: #161a1d;
+  --ds-surface-hovered: #282e33;
+  --ds-surface-raised: #22272b;
+  --ds-border: #38414a;
+  --ds-border-subtle: #2c333a;
+  --ds-text: #dee4ea;
+  --ds-text-subtle: #b6c2cf;
+  --ds-text-subtlest: #9fadbc;
+  --ds-text-inverse: #161a1d;
+  --ds-primary: #579dff;
+  --ds-primary-hover: #85b8ff;
+  --ds-primary-subtle: #1c2b41;
+  --ds-success: #4bce97;
+  --ds-success-text: #7ee2b8;
+  --ds-success-subtle: #164b35;
+  --ds-success-border: #216e4e;
+  --ds-warning: #f5cd47;
+  --ds-warning-subtle: #332e1b;
+  --ds-warning-border: #533f04;
+  --ds-danger: #f87168;
+  --ds-danger-text: #fd9891;
+  --ds-danger-subtle: #42221f;
+  --ds-danger-border: #5d1f1a;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode='light']) {
+    --ds-surface: #1d2125;
+    --ds-surface-sunken: #161a1d;
+    --ds-surface-hovered: #282e33;
+    --ds-surface-raised: #22272b;
+    --ds-border: #38414a;
+    --ds-border-subtle: #2c333a;
+    --ds-text: #dee4ea;
+    --ds-text-subtle: #b6c2cf;
+    --ds-text-subtlest: #9fadbc;
+    --ds-text-inverse: #161a1d;
+    --ds-primary: #579dff;
+    --ds-primary-hover: #85b8ff;
+    --ds-primary-subtle: #1c2b41;
+    --ds-success: #4bce97;
+    --ds-success-text: #7ee2b8;
+    --ds-success-subtle: #164b35;
+    --ds-success-border: #216e4e;
+    --ds-warning: #f5cd47;
+    --ds-warning-subtle: #332e1b;
+    --ds-warning-border: #533f04;
+    --ds-danger: #f87168;
+    --ds-danger-text: #fd9891;
+    --ds-danger-subtle: #42221f;
+    --ds-danger-border: #5d1f1a;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 1px rgba(255, 255, 255, 0.08);
+  }
 }
 
 * {
@@ -422,7 +481,7 @@ body {
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 3px;
-  background-color: rgba(255, 255, 255, 0.85);
+  background-color: var(--ds-surface);
   border: 1px solid var(--ds-border);
   color: var(--ds-text);
   white-space: nowrap;
@@ -929,4 +988,75 @@ body {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* Preview Fallback Banner */
+.preview-fallback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  background-color: var(--ds-warning-subtle);
+  border: 1px solid var(--ds-warning-border);
+  font-size: 11px;
+  color: var(--ds-warning);
+}
+
+.preview-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--ds-warning-border);
+  background: var(--ds-surface);
+  color: var(--ds-warning);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Keyboard Focus Accessibility */
+.tab-btn:focus-visible,
+.btn-seed:focus-visible,
+.preset-btn:focus-visible,
+.btn-approve:focus-visible,
+.policy-link-btn:focus-visible,
+.graph-node.clickable:focus-visible,
+.timeline-item.clickable:focus-visible,
+.preview-retry-btn:focus-visible,
+.slider-input:focus-visible {
+  outline: 2px solid var(--ds-primary);
+  outline-offset: 2px;
+}
+
+/* Narrow Panel & Split-Pane Responsiveness */
+@media (max-width: 500px) {
+  .scorecard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-item:nth-child(2) {
+    border-right: none;
+  }
+  .metric-item:nth-child(1),
+  .metric-item:nth-child(2) {
+    border-bottom: 1px solid var(--ds-border-subtle);
+  }
+  .explain-row {
+    grid-template-columns: 1fr auto;
+  }
+  .explain-detail {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .relationship-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .precedent-columns,
+  .financial-impact-grid,
+  .audit-provenance-grid {
+    grid-template-columns: 1fr;
+  }
 }

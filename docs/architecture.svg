@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7f9fc"/>
+      <stop offset="100%" stop-color="#eef3fa"/>
+    </linearGradient>
+    <linearGradient id="engineGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0c66e4"/>
+      <stop offset="100%" stop-color="#0055cc"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-4%" y="-6%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#091e42" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0c66e4"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#44546f"/>
+    </marker>
+  </defs>
+
+  <rect width="1120" height="620" rx="14" fill="url(#bgGrad)"/>
+
+  <!-- Header -->
+  <text x="560" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#172b4d">DealDesk Context Engine — One Unified Engine Feeding Four Surfaces</text>
+  <text x="560" y="66" text-anchor="middle" font-size="13" fill="#44546f">Runs on Atlassian (Forge nodejs22.x) · Zero External Servers · Deterministic Math + Teamwork Graph + Rovo + MCP</text>
+
+  <!-- Tier 1: Four Surfaces -->
+  <g filter="url(#cardShadow)">
+    <rect x="40" y="92" width="242" height="106" rx="10" fill="#ffffff" stroke="#85b8ff" stroke-width="1.5"/>
+    <rect x="40" y="92" width="242" height="6" rx="3" fill="#0c66e4"/>
+    <text x="56" y="120" font-size="11" font-weight="700" fill="#0c66e4">1 · PROACTIVE TRIGGER</text>
+    <text x="56" y="142" font-size="14" font-weight="700" fill="#172b4d">Issue Created Auto-Triage</text>
+    <text x="56" y="162" font-size="11.5" fill="#44546f">avi:jira:created:issue (asApp)</text>
+    <text x="56" y="180" font-size="11.5" fill="#44546f">Scores, labels &amp; comments in ~3s</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="306" y="92" width="242" height="106" rx="10" fill="#ffffff" stroke="#85b8ff" stroke-width="1.5"/>
+    <rect x="306" y="92" width="242" height="6" rx="3" fill="#1f845a"/>
+    <text x="322" y="120" font-size="11" font-weight="700" fill="#1f845a">2 · JIRA ISSUE PANEL</text>
+    <text x="322" y="142" font-size="14" font-weight="700" fill="#172b4d">Custom UI Scorecard</text>
+    <text x="322" y="162" font-size="11.5" fill="#44546f">Overview · Policy · Graph · Sim · Audit</text>
+    <text x="322" y="180" font-size="11.5" fill="#44546f">Light/Dark ADS + Workflow Actions</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="572" y="92" width="242" height="106" rx="10" fill="#ffffff" stroke="#b8acf6" stroke-width="1.5"/>
+    <rect x="572" y="92" width="242" height="6" rx="3" fill="#6e5dc6"/>
+    <text x="588" y="120" font-size="11" font-weight="700" fill="#6e5dc6">3 · ASSIGNABLE AGENT</text>
+    <text x="588" y="142" font-size="14" font-weight="700" fill="#172b4d">DealDesk Context Copilot</text>
+    <text x="588" y="162" font-size="11.5" fill="#44546f">rovo:agent in Ask Rovo &amp; Sessions</text>
+    <text x="588" y="180" font-size="11.5" fill="#44546f">Multi-step review + human confirm</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="838" y="92" width="242" height="106" rx="10" fill="#ffffff" stroke="#9dd9ee" stroke-width="1.5"/>
+    <rect x="838" y="92" width="242" height="6" rx="3" fill="#227d9b"/>
+    <text x="854" y="120" font-size="11" font-weight="700" fill="#227d9b">4 · EXTERNAL AI CLIENTS</text>
+    <text x="854" y="142" font-size="14" font-weight="700" fill="#172b4d">Forge MCP Server (rovo:mcp)</text>
+    <text x="854" y="162" font-size="11.5" fill="#44546f">VS Code · Claude Desktop · Cursor</text>
+    <text x="854" y="180" font-size="11.5" fill="#44546f">OAuth 2.1 redlines + Jira write-back</text>
+  </g>
+
+  <!-- Arrows down to Shared Core -->
+  <line x1="161" y1="198" x2="161" y2="242" stroke="#0c66e4" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="427" y1="198" x2="427" y2="242" stroke="#0c66e4" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="693" y1="198" x2="693" y2="242" stroke="#0c66e4" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="959" y1="198" x2="959" y2="242" stroke="#0c66e4" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Tier 2: Unified Policy, Graph & Workflow Engine -->
+  <g filter="url(#cardShadow)">
+    <rect x="40" y="250" width="1040" height="172" rx="12" fill="#ffffff" stroke="#0c66e4" stroke-width="2"/>
+    <rect x="40" y="250" width="1040" height="36" rx="12" fill="url(#engineGrad)"/>
+    <rect x="40" y="274" width="1040" height="12" fill="url(#engineGrad)"/>
+    <text x="560" y="273" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">UNIFIED DEALDESK CORE ENGINE (Atlassian Forge Runtime · src/)</text>
+
+    <!-- 4 Internal Modules -->
+    <rect x="60" y="302" width="234" height="104" rx="8" fill="#f7f8f9" stroke="#dcdfe4"/>
+    <text x="74" y="324" font-size="12.5" font-weight="700" fill="#172b4d">Multi-Domain Parser</text>
+    <text x="74" y="344" font-size="11" fill="#44546f">parser.js &amp; fetchPolicy.js</text>
+    <text x="74" y="362" font-size="11" fill="#44546f">• Deal Desk &amp; Procurement tiers</text>
+    <text x="74" y="380" font-size="11" fill="#44546f">• Live Confluence v2 table parser</text>
+    <text x="74" y="396" font-size="11" fill="#0c66e4" font-weight="600">Zero search-index lag</text>
+
+    <rect x="314" y="302" width="234" height="104" rx="8" fill="#f7f8f9" stroke="#dcdfe4"/>
+    <text x="328" y="324" font-size="12.5" font-weight="700" fill="#172b4d">Deterministic Scorer</text>
+    <text x="328" y="344" font-size="11" fill="#44546f">riskScoringEngine.js</text>
+    <text x="328" y="362" font-size="11" fill="#44546f">• Compliance Score S in [0, 100]</text>
+    <text x="328" y="380" font-size="11" fill="#44546f">• Explainable breakdown &amp; routing</text>
+    <text x="328" y="396" font-size="11" fill="#1f845a" font-weight="600">ACV, 3-Yr TCV, Margin &amp; DSO delta</text>
+
+    <rect x="568" y="302" width="234" height="104" rx="8" fill="#f7f8f9" stroke="#dcdfe4"/>
+    <text x="582" y="324" font-size="12.5" font-weight="700" fill="#172b4d">Teamwork Graph Stitcher</text>
+    <text x="582" y="344" font-size="11" fill="#44546f">teamworkGraphService.js</text>
+    <text x="582" y="362" font-size="11" fill="#44546f">• requestTeamworkGraph() GraphQL</text>
+    <text x="582" y="380" font-size="11" fill="#44546f">• Sanitized JQL / CQL enrichment</text>
+    <text x="582" y="396" font-size="11" fill="#6e5dc6" font-weight="600">6-node Relationship Intelligence</text>
+
+    <rect x="822" y="302" width="238" height="104" rx="8" fill="#f7f8f9" stroke="#dcdfe4"/>
+    <text x="836" y="324" font-size="12.5" font-weight="700" fill="#172b4d">Audit &amp; Workflow Closure</text>
+    <text x="836" y="344" font-size="11" fill="#44546f">postDecision.js &amp; demoSeedService.js</text>
+    <text x="836" y="362" font-size="11" fill="#44546f">• 6-tier JSM internal ADF comment</text>
+    <text x="836" y="380" font-size="11" fill="#44546f">• Labels, transitions &amp; assignee</text>
+    <text x="836" y="396" font-size="11" fill="#a54800" font-weight="600">Immutable @forge/kvs provenance</text>
+  </g>
+
+  <!-- Arrows down to Platform Layer -->
+  <line x1="200" y1="422" x2="200" y2="466" stroke="#44546f" stroke-width="2" marker-end="url(#arrowSlate)"/>
+  <line x1="440" y1="422" x2="440" y2="466" stroke="#44546f" stroke-width="2" marker-end="url(#arrowSlate)"/>
+  <line x1="680" y1="422" x2="680" y2="466" stroke="#44546f" stroke-width="2" marker-end="url(#arrowSlate)"/>
+  <line x1="920" y1="422" x2="920" y2="466" stroke="#44546f" stroke-width="2" marker-end="url(#arrowSlate)"/>
+
+  <!-- Tier 3: Atlassian Platform & Storage Layer -->
+  <g filter="url(#cardShadow)">
+    <rect x="40" y="474" width="242" height="106" rx="10" fill="#172b4d"/>
+    <text x="56" y="502" font-size="12" font-weight="700" fill="#85b8ff">JIRA &amp; JSM CLOUD</text>
+    <text x="56" y="524" font-size="11.5" fill="#dee4ea">Issue · JQL Search · Labels</text>
+    <text x="56" y="544" font-size="11.5" fill="#dee4ea">Transitions · Assignee · Comments</text>
+    <text x="56" y="564" font-size="10.5" fill="#9fadbc">api.asUser() prioritized</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="306" y="474" width="242" height="106" rx="10" fill="#172b4d"/>
+    <text x="322" y="502" font-size="12" font-weight="700" fill="#7ee2b8">CONFLUENCE CLOUD</text>
+    <text x="322" y="524" font-size="11.5" fill="#dee4ea">Live REST v2 Storage Pages</text>
+    <text x="322" y="544" font-size="11.5" fill="#dee4ea">Deal Desk &amp; Procurement Tables</text>
+    <text x="322" y="564" font-size="10.5" fill="#9fadbc">Real-time cap &amp; terms parsing</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="572" y="474" width="242" height="106" rx="10" fill="#172b4d"/>
+    <text x="588" y="502" font-size="12" font-weight="700" fill="#b8acf6">TEAMWORK GRAPH</text>
+    <text x="588" y="524" font-size="11.5" fill="#dee4ea">Curated GraphQL Queries</text>
+    <text x="588" y="544" font-size="11.5" fill="#dee4ea">Work Items · Pages · Contributors</text>
+    <text x="588" y="564" font-size="10.5" fill="#9fadbc">Canonical Atlassian ARIs</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="838" y="474" width="242" height="106" rx="10" fill="#172b4d"/>
+    <text x="854" y="502" font-size="12" font-weight="700" fill="#f5cd47">FORGE @forge/kvs</text>
+    <text x="854" y="524" font-size="11.5" fill="#dee4ea">Tenant-Isolated Key-Value Store</text>
+    <text x="854" y="544" font-size="11.5" fill="#dee4ea">20 Audit Provenance Entries/Issue</text>
+    <text x="854" y="564" font-size="10.5" fill="#9fadbc">Runs on Atlassian Hosting</text>
+  </g>
+</svg>

@@ -17,11 +17,11 @@ export default function AuditTrailCard({ issueKey, requesterName, auditTrail = [
       {auditTrail.length === 0 ? (
         <div style={{
           padding: '10px 12px',
-          backgroundColor: '#f7f8f9',
-          border: '1px dashed #dcdfe4',
+          backgroundColor: 'var(--ds-surface-sunken)',
+          border: '1px dashed var(--ds-border)',
           borderRadius: '6px',
           fontSize: '12px',
-          color: '#626f86'
+          color: 'var(--ds-text-subtlest)'
         }}>
           No decisions recorded for <strong>{issueKey}</strong> yet. Record a review in the simulator above or via <strong>DealDesk Context Copilot</strong>.
         </div>
@@ -37,16 +37,16 @@ export default function AuditTrailCard({ issueKey, requesterName, auditTrail = [
                     <span className={`badge-risk ${badgeClass}`} style={{ padding: '2px 8px', fontSize: '10px' }}>
                       {entry.riskLevel} RISK
                     </span>
-                    <strong style={{ fontSize: '12px', color: '#172b4d' }}>
+                    <strong style={{ fontSize: '12px', color: 'var(--ds-text)' }}>
                       {entry.decisionTerms || entry.source || 'Audit Decision'}
                     </strong>
                     {entry.commentId && (
-                      <span style={{ fontSize: '11px', color: '#626f86' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)' }}>
                         (Comment #{entry.commentId})
                       </span>
                     )}
                   </div>
-                  <span style={{ fontSize: '11px', color: '#626f86', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--ds-text-subtlest)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Clock size={10} />
                     {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'Recorded'}
                   </span>
@@ -97,7 +97,7 @@ export default function AuditTrailCard({ issueKey, requesterName, auditTrail = [
                 </div>
 
                 {entry.recommendationSummary && (
-                  <div style={{ marginTop: '5px', fontSize: '11px', color: '#44546f' }}>
+                  <div style={{ marginTop: '5px', fontSize: '11px', color: 'var(--ds-text-subtle)' }}>
                     <strong>Recommendation:</strong> {entry.recommendationSummary}
                   </div>
                 )}

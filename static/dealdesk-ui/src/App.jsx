@@ -150,6 +150,9 @@ export default function App() {
   };
 
   useEffect(() => {
+    try {
+      view.theme?.enable?.().catch(() => {});
+    } catch (e) {}
     fetchScorecard();
   }, []);
 
@@ -172,35 +175,12 @@ export default function App() {
         />
 
         {error && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            padding: '7px 11px',
-            borderRadius: '6px',
-            backgroundColor: '#fff7d6',
-            border: '1px solid #f8e6a0',
-            fontSize: '11px',
-            color: '#a54800'
-          }}>
+          <div className="preview-fallback-banner" role="status">
             <span>Preview mode active ({error})</span>
             <button
               type="button"
+              className="preview-retry-btn"
               onClick={fetchScorecard}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                border: '1px solid #d97706',
-                background: '#ffffff',
-                color: '#a54800',
-                borderRadius: '4px',
-                padding: '2px 8px',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
             >
               <RefreshCw size={10} /> Retry
             </button>
