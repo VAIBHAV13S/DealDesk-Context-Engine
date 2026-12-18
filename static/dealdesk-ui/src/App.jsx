@@ -53,6 +53,7 @@ export default function App() {
       syncSimulatorDefaults(res);
     } catch (err) {
       console.warn('Bridge invoke fallback mode active (e.g. running in local preview or sandbox):', err);
+      setError(err?.message || 'Live Forge resolver unavailable — showing offline preview');
       let detectedKey = 'CLSD-6';
       try {
         const ctx = await view.getContext();
@@ -63,6 +64,7 @@ export default function App() {
         demoSeeded: false,
         confluencePolicyUrl: null,
         dealTerms: {
+          policyDomain: 'Deal Desk',
           customerName: 'Acme Global Corp',
           requestedDiscount: 28,
           paymentTerms: 'Net-90',
@@ -168,6 +170,42 @@ export default function App() {
           demoSeeded={data?.demoSeeded}
           onSeeded={fetchScorecard}
         />
+
+        {error && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '7px 11px',
+            borderRadius: '6px',
+            backgroundColor: '#fff7d6',
+            border: '1px solid #f8e6a0',
+            fontSize: '11px',
+            color: '#a54800'
+          }}>
+            <span>Preview mode active ({error})</span>
+            <button
+              type="button"
+              onClick={fetchScorecard}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                border: '1px solid #d97706',
+                background: '#ffffff',
+                color: '#a54800',
+                borderRadius: '4px',
+                padding: '2px 8px',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              <RefreshCw size={10} /> Retry
+            </button>
+          </div>
+        )}
 
         {/* Main Scorecard Header */}
         <RiskHeader

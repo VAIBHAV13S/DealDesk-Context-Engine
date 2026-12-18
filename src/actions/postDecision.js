@@ -44,6 +44,147 @@ export async function getIssueAuditTrail(issueKey) {
   }
 }
 
+const TRANSITION_PATTERNS = {
+  LOW: [/approve/i, /fast[- ]?track/i, /done/i, /resolved/i, /complete/i, /close/i],
+  MEDIUM: [/review/i, /waiting for approval/i, /approval/i, /in progress/i],
+  HIGH: [/escalat/i, /waiting for approval/i, /approval/i, /review/i, /hold/i, /in progress/i]
+};
+
+/**
+ * Picks the closest Jira workflow transition matching the target risk tier.
+ */
+export function selectTargetTransition(transitions = [], riskLevel = 'MEDIUM', currentStatusName = '') {
+  const patterns = TRANSITION_PATTERNS[riskLevel] || TRANSITION_PATTERNS.MEDIUM;
+  // Do not downgrade an issue already sitting in a matching risk state
+  if (currentStatusName && patterns.some(p => p.source !== 'in progress' && p.test(currentStatusName))) {
+    return null;
+  }
+  for (const regex of patterns) {
+    const match = transitions.find(t => {
+      const targetName = t?.to?.name || t?.name || '';
+      if (currentStatusName && targetName.toLowerCase() === currentStatusName.toLowerCase()) return false;
+      return regex.test(t?.name || '') || regex.test(t?.to?.name || '');
+    });
+    if (match) return match;
+  }
+  return null;
+}
+
+/**
+ * Executes non-blocking Jira workflow updates (labels, workflow transition, assignable approver).
+ */
+async function applyWorkflowActions({
+  issueKey,
+  riskLevel,
+  approvalRoute,
+  approverHint,
+  actorAccountId,
+  assignApprover = true,
+  preferAppAuth = false
+}) {
+  const summary = {
+    labelsApplied: [],
+    transitionedTo: null,
+    assignedTo: null
+  };
+  const caller = preferAppAuth ? api.asApp() : api.asUser();
+  const safeCall = async (fn) => {
+    try {
+      return await fn(caller);
+    } catch (e) {
+      if (!preferAppAuth) {
+        try { return await fn(api.asApp()); } catch { return null; }
+      }
+      return null;
+    }
+  };
+
+  // 1. Read current issue labels & status, then apply DealDesk risk + routing labels
+  let currentStatusName = '';
+  try {
+    const issueRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}?fields=labels,status,assignee`));
+    if (issueRes?.status === 200) {
+      const issueJson = await issueRes.json();
+      currentStatusName = issueJson.fields?.status?.name || '';
+      const existingLabels = Array.isArray(issueJson.fields?.labels) ? issueJson.fields.labels : [];
+      const preserved = existingLabels.filter(l => !/^dealdesk-/i.test(l) && !/^routed-/i.test(l));
+      const riskLabel = `dealdesk-${riskLevel.toLowerCase()}-risk`;
+      const routeSlug = String(approvalRoute || 'review')
+        .split('+')[0]
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 32);
+      const nextLabels = [...new Set([...preserved, riskLabel, `routed-${routeSlug || 'review'}`])];
+
+      const labelRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}`, {
+        method: 'PUT',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: { labels: nextLabels } })
+      }));
+      if (labelRes && (labelRes.status === 200 || labelRes.status === 204)) {
+        summary.labelsApplied = [riskLabel, `routed-${routeSlug || 'review'}`];
+      }
+    }
+  } catch (lblErr) {
+    console.info('Workflow label update note:', lblErr.message);
+  }
+
+  // 2. Transition workflow status if matching transition exists
+  try {
+    const transRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`));
+    if (transRes?.status === 200) {
+      const transJson = await transRes.json();
+      const target = selectTargetTransition(transJson.transitions || [], riskLevel, currentStatusName);
+      if (target?.id) {
+        const postTransRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transition: { id: target.id } })
+        }));
+        if (postTransRes && (postTransRes.status === 200 || postTransRes.status === 204)) {
+          summary.transitionedTo = target.to?.name || target.name;
+        }
+      }
+    }
+  } catch (transErr) {
+    console.info('Workflow transition note:', transErr.message);
+  }
+
+  // 3. Assign approver (prefer matching approver hint / acting reviewer on Jira site)
+  if (assignApprover) {
+    try {
+      const usersRes = await safeCall(c => c.requestJira(
+        route`/rest/api/3/user/assignable/search?issueKey=${issueKey}&maxResults=15`
+      ));
+      if (usersRes?.status === 200) {
+        const users = await usersRes.json();
+        if (Array.isArray(users) && users.length > 0) {
+          const hintLower = String(approverHint || '').toLowerCase();
+          const chosen =
+            (hintLower && users.find(u => hintLower.includes(String(u.displayName || '').toLowerCase()))) ||
+            (actorAccountId && users.find(u => u.accountId === actorAccountId)) ||
+            users[0];
+          if (chosen?.accountId) {
+            const assignRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/assignee`, {
+              method: 'PUT',
+              headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ accountId: chosen.accountId })
+            }));
+            if (assignRes && (assignRes.status === 200 || assignRes.status === 204)) {
+              summary.assignedTo = chosen.displayName || chosen.accountId;
+            }
+          }
+        }
+      }
+    } catch (assignErr) {
+      console.info('Workflow assignee update note:', assignErr.message);
+    }
+  }
+
+  return summary;
+}
+
 export async function postDecisionHandler(payload) {
   const data = payload || {};
   const inputs = data.inputs || data.payload || data;
@@ -181,27 +322,30 @@ export async function postDecisionHandler(payload) {
 
   try {
     let postedVia = null;
-    let authMode = 'api.asUser()';
+    let authMode = inputs.preferAppAuth ? 'api.asApp() trigger' : 'api.asUser()';
+    let response = null;
 
-    // 1. Platform API v3 with internal note property asUser
-    let response = await tryPost(api.asUser(), route`/rest/api/3/issue/${issueKey}/comment`, commentPayloadWithProps);
-    if (response) postedVia = 'asUser-v3-internal';
+    if (!inputs.preferAppAuth) {
+      // 1. Platform API v3 with internal note property asUser
+      response = await tryPost(api.asUser(), route`/rest/api/3/issue/${issueKey}/comment`, commentPayloadWithProps);
+      if (response) postedVia = 'asUser-v3-internal';
 
-    // 2. Platform API v3 standard asUser
-    if (!response) {
-      response = await tryPost(api.asUser(), route`/rest/api/3/issue/${issueKey}/comment`, commentPayloadStandard);
-      if (response) postedVia = 'asUser-v3-standard';
+      // 2. Platform API v3 standard asUser
+      if (!response) {
+        response = await tryPost(api.asUser(), route`/rest/api/3/issue/${issueKey}/comment`, commentPayloadStandard);
+        if (response) postedVia = 'asUser-v3-standard';
+      }
+
+      // 3. JSM ServiceDesk API asUser
+      if (!response) {
+        response = await tryPost(api.asUser(), route`/rest/servicedeskapi/request/${issueKey}/comment`, { body: plainText, public: false });
+        if (response) postedVia = 'asUser-jsm';
+      }
     }
 
-    // 3. JSM ServiceDesk API asUser
+    // 4-6. Service account / trigger path
     if (!response) {
-      response = await tryPost(api.asUser(), route`/rest/servicedeskapi/request/${issueKey}/comment`, { body: plainText, public: false });
-      if (response) postedVia = 'asUser-jsm';
-    }
-
-    // 4-6. Service account fallback (explicitly logged in provenance as asApp fallback)
-    if (!response) {
-      authMode = 'api.asApp() fallback';
+      authMode = inputs.preferAppAuth ? 'api.asApp() trigger' : 'api.asApp() fallback';
       response = await tryPost(api.asApp(), route`/rest/api/3/issue/${issueKey}/comment`, commentPayloadWithProps);
       if (response) postedVia = 'asApp-v3-internal';
     }
@@ -216,6 +360,19 @@ export async function postDecisionHandler(payload) {
 
     if (response) {
       const commentData = await response.json();
+
+      let workflowActions = null;
+      if (inputs.applyWorkflowActions !== false) {
+        workflowActions = await applyWorkflowActions({
+          issueKey,
+          riskLevel,
+          approvalRoute: provenance?.approvalRoute,
+          approverHint: inputs.approverHint || provenance?.approverHint,
+          actorAccountId: actorAccountId || commentData.author?.accountId || null,
+          assignApprover: inputs.assignApprover !== false,
+          preferAppAuth: !!inputs.preferAppAuth
+        });
+      }
 
       const auditEntry = {
         id: commentData.id || `audit-${Date.now()}`,
@@ -234,7 +391,8 @@ export async function postDecisionHandler(payload) {
         recommendationSummary: provenance?.recommendationSummary || rationaleMarkdown.split('\n')[0]?.slice(0, 140),
         approvalRoute: provenance?.approvalRoute || null,
         financialDeltaSummary: provenance?.financialDeltaSummary || null,
-        decisionTerms: provenance?.decisionTerms || null
+        decisionTerms: provenance?.decisionTerms || null,
+        workflowActions
       };
 
       await recordAuditProvenance(issueKey, auditEntry);
@@ -247,6 +405,7 @@ export async function postDecisionHandler(payload) {
         riskLevel,
         authMode,
         postedVia,
+        workflowActions,
         auditEntry,
         message: `Successfully posted formal ${riskLevel} RISK audit decision to ${issueKey}.`
       };

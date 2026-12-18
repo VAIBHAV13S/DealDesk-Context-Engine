@@ -5,25 +5,43 @@
 
 import api, { route } from '@forge/api';
 import { parsePolicyTable } from '../utils/parser.js';
-import { SAMPLE_POLICY_TITLE, getSeededMetadata } from '../services/demoSeedService.js';
+import {
+  SAMPLE_POLICY_TITLE,
+  PROCUREMENT_POLICY_TITLE,
+  PROCUREMENT_POLICY_HTML,
+  getSeededMetadata
+} from '../services/demoSeedService.js';
 
 /**
- * Fetches live Confluence pricing policy table and resolves page URL if present.
- * Falls back cleanly to seeded KVS metadata and baseline policy matrix.
+ * Fetches live Confluence pricing or procurement policy table and resolves page URL if present.
+ * Supports both user context (UI/Rovo/MCP) and app context (event triggers).
  */
-export async function fetchLivePolicies() {
-  let policies = parsePolicyTable(null);
+export async function fetchLivePolicies({ domain = 'Deal Desk', asApp = false } = {}) {
+  const isProcurement = String(domain || '').toLowerCase() === 'procurement';
+  let policies = parsePolicyTable(isProcurement ? PROCUREMENT_POLICY_HTML : null);
   let pageId = null;
-  let pageTitle = 'FY26 Global Deal Desk & Pricing Guardrails (Active Baseline)';
+  let pageTitle = isProcurement
+    ? `${PROCUREMENT_POLICY_TITLE} (Baseline)`
+    : `${SAMPLE_POLICY_TITLE} (Active Baseline)`;
   let pageUrl = null;
   let pageVersion = null;
   let source = 'BASELINE_POLICY_MATRIX';
 
+  const requestConf = (path) => (asApp ? api.asApp() : api.asUser()).requestConfluence(path);
+
   try {
-    const cql = `title ~ "${SAMPLE_POLICY_TITLE}" OR text ~ "Deal Desk" OR text ~ "Discount Approval Matrix"`;
-    const searchRes = await api.asUser().requestConfluence(
+    const cql = isProcurement
+      ? `title ~ "${PROCUREMENT_POLICY_TITLE}" OR text ~ "Procurement Approval" OR text ~ "Vendor Spend"`
+      : `title ~ "${SAMPLE_POLICY_TITLE}" OR text ~ "Deal Desk" OR text ~ "Discount Approval Matrix"`;
+    let searchRes = await requestConf(
       route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage,version`
-    );
+    ).catch(() => null);
+
+    if ((!searchRes || searchRes.status !== 200) && !asApp) {
+      searchRes = await api.asApp().requestConfluence(
+        route`/wiki/rest/api/content/search?cql=${cql}&expand=body.storage,version`
+      ).catch(() => null);
+    }
 
     if (searchRes && searchRes.status === 200) {
       const searchData = await searchRes.json();
@@ -49,13 +67,13 @@ export async function fetchLivePolicies() {
 
   if (!pageUrl) {
     const seededMeta = await getSeededMetadata();
-    if (seededMeta?.confluencePageUrl) {
-      const w = seededMeta.confluencePageUrl;
-      pageUrl = w.startsWith('http') || w.startsWith('/wiki') ? w : `/wiki${w}`;
+    const rawUrl = isProcurement ? seededMeta?.procurementPageUrl : seededMeta?.confluencePageUrl;
+    if (rawUrl) {
+      pageUrl = rawUrl.startsWith('http') || rawUrl.startsWith('/wiki') ? rawUrl : `/wiki${rawUrl}`;
     }
   }
 
-  return { policies, pageId, pageTitle, pageUrl, pageVersion, source };
+  return { policies, pageId, pageTitle, pageUrl, pageVersion, source, domain: isProcurement ? 'Procurement' : 'Deal Desk' };
 }
 
 export async function fetchPolicyHandler(payload) {

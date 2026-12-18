@@ -32,7 +32,7 @@ export default function RiskHeader({ issueKey, dealTerms, scorecard }) {
             <Building2 size={12} />
             <strong>{dealTerms?.customerName || 'Acme Global Corp'}</strong>
             <span>·</span>
-            <span>{dealTerms?.dealTier || 'Enterprise'} Tier</span>
+            <span>{dealTerms?.policyDomain || 'Deal Desk'} ({dealTerms?.dealTier || 'Enterprise'})</span>
             <span>·</span>
             <span>{issueKey}</span>
             {dealTerms?.requesterName && (

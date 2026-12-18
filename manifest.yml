@@ -100,7 +100,14 @@ modules:
         - query-customer-graph
         - post-audit-decision
 
-  # 5. Backend Functions
+  # 5. Proactive Event Trigger (Zero-Touch Pre-Triage on Issue Create)
+  trigger:
+    - key: dealdesk-auto-triage-trigger
+      function: autoTriageFn
+      events:
+        - avi:jira:created:issue
+
+  # 6. Backend Functions
   function:
     - key: ui-resolver
       handler: index.uiResolver
@@ -110,6 +117,8 @@ modules:
       handler: index.queryGraphHandler
     - key: postDecisionFn
       handler: index.postDecisionHandler
+    - key: autoTriageFn
+      handler: index.autoTriageHandler
 
 resources:
   - key: custom-ui-scorecard

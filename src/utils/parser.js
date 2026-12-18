@@ -61,17 +61,22 @@ export function extractDealTerms(issue) {
   const descriptionText = extractAdfPlainText(fields.description);
   const combinedText = `${summary} ${descriptionText}`.trim();
 
-  // 1. Extract Customer Name from Summary (strip parenthetical details like "(Discount: 14%)" first)
+  // Detect policy domain (Sales Deal Desk vs Vendor / Procurement Approval)
+  const isProcurement = /\b(vendor|procurement|supplier|purchase\s*order|po\s*request|saas\s*contract|software\s*renewal|spend\s*exception)\b/i.test(combinedText)
+    && !/\bdeal\s*request\b/i.test(summary);
+  const policyDomain = isProcurement ? 'Procurement' : 'Deal Desk';
+
+  // 1. Extract Customer / Vendor Name from Summary (strip parenthetical details like "(Discount: 14%)" first)
   const cleanSummaryForCustomer = summary.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  let customerName = 'Acme Global Corp';
+  let customerName = isProcurement ? 'Vendor Account' : 'Acme Global Corp';
   if (cleanSummaryForCustomer.includes(':')) {
     const [prefix, ...rest] = cleanSummaryForCustomer.split(':');
     const afterColon = rest.join(':').split(/[-–]/)[0]?.trim();
-    if (afterColon && afterColon.length > 2 && !/^(?:discount|terms|acv|arr|sla)\b/i.test(prefix.trim())) {
+    if (afterColon && afterColon.length > 2 && !/^(?:discount|terms|acv|arr|sla|variance|budget)\b/i.test(prefix.trim())) {
       customerName = afterColon;
     }
   } else {
-    const forMatch = cleanSummaryForCustomer.match(/(?:for|customer|account)\s*[-:]?\s*([A-Za-z0-9][A-Za-z0-9\s.&]+?)(?:\s*[-–]|\s*$)/i);
+    const forMatch = cleanSummaryForCustomer.match(/(?:for|customer|account|vendor|supplier)\s*[-:]?\s*([A-Za-z0-9][A-Za-z0-9\s.&]+?)(?:\s*[-–]|\s*$)/i);
     if (forMatch && forMatch[1].trim().length > 2) {
       customerName = forMatch[1].trim();
     } else {
@@ -82,10 +87,10 @@ export function extractDealTerms(issue) {
     }
   }
 
-  // 2. Extract Requested Discount (supports "28% discount", "Discount: 18%", or non-SLA "%")
+  // 2. Extract Requested Discount or Spend Variance % (supports "28% discount", "Discount: 18%", "18% variance/uplift")
   let requestedDiscount = 20;
-  const discountFirst = combinedText.match(/(\d{1,2}(?:\.\d+)?)\s*%\s*(?:discount|off|concession|reduction)/i);
-  const labelFirst = combinedText.match(/(?:discount|concession|rebate)\s*[:=\-]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i);
+  const discountFirst = combinedText.match(/(\d{1,2}(?:\.\d+)?)\s*%\s*(?:discount|off|concession|reduction|variance|uplift|overrun)/i);
+  const labelFirst = combinedText.match(/(?:discount|concession|rebate|variance|uplift)\s*[:=\-]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i);
   if (discountFirst) {
     requestedDiscount = parseFloat(discountFirst[1]);
   } else if (labelFirst) {
@@ -125,15 +130,18 @@ export function extractDealTerms(issue) {
     }
   }
 
-  // 5. Determine Deal Tier
-  let dealTier = 'Mid-Market';
-  if (annualContractValue >= 200000) {
-    dealTier = 'Enterprise';
-  } else if (annualContractValue < 50000) {
-    dealTier = 'SMB';
+  // 5. Determine Deal / Policy Tier
+  let dealTier = isProcurement ? 'SaaS Software' : 'Mid-Market';
+  if (isProcurement) {
+    if (annualContractValue >= 200000) dealTier = 'Cloud Infrastructure';
+    else if (annualContractValue < 50000) dealTier = 'Consulting Services';
+  } else {
+    if (annualContractValue >= 200000) dealTier = 'Enterprise';
+    else if (annualContractValue < 50000) dealTier = 'SMB';
   }
 
   return {
+    policyDomain,
     customerName,
     requestedDiscount,
     paymentTerms,
@@ -201,18 +209,20 @@ export function parsePolicyTable(pageContent) {
     for (let i = 1; i < rows.length; i++) {
       const cells = rows[i].match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi);
       if (cells && cells.length >= 4) {
-        const cleanCells = cells.map(c => c.replace(/<\/?[^>]+(>|$)/g, '').trim());
+        const cleanCells = cells.map(c => c.replace(/<\/?[^>]+(>|$)/g, '').replace(/&nbsp;/gi, ' ').trim());
         const tierName = cleanCells[0] || 'Enterprise';
         const matchingDefault = defaultPolicies.find(d => d.tier.toLowerCase() === tierName.toLowerCase()) || defaultPolicies[0];
         const autoCap = parseCellNumber(cleanCells[2], matchingDefault.maxAutoApprovalDiscount);
         const directorCap = parseCellNumber(cleanCells[3], matchingDefault.maxDirectorCapDiscount);
+        const stdTermsMatch = String(cleanCells[4] || '').match(/Net[- ]?(15|30|45|60|90|120)\b/i);
+        const parsedStdTerms = stdTermsMatch ? `Net-${stdTermsMatch[1]}` : matchingDefault.standardPaymentTerms;
         parsed.push({
           tier: tierName,
           acvRange: cleanCells[1] || matchingDefault.acvRange,
           maxAutoApprovalDiscount: autoCap,
           maxDirectorCapDiscount: directorCap,
           cfoEscalationDiscount: directorCap,
-          standardPaymentTerms: cleanCells[4] || matchingDefault.standardPaymentTerms,
+          standardPaymentTerms: parsedStdTerms,
           allowedPaymentTerms: matchingDefault.allowedPaymentTerms,
           slaFloor: cleanCells[5] || matchingDefault.slaFloor
         });

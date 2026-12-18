@@ -50,6 +50,8 @@ export default function WhatIfSimulator({
 
   const dMax = policyRule?.maxAutoApprovalDiscount || 15;
   const dDirectorCap = policyRule?.maxDirectorCapDiscount || 20;
+  const stdTerms = policyRule?.standardPaymentTerms || 'Net-30';
+  const stdDays = TERMS_DAYS[stdTerms] ?? 30;
   const customerName = dealTerms?.customerName || 'customer';
   const weights = scorecard?.scoringWeights || { discount: 2.5, terms: 1.0, incidents: 12.0 };
   const openIncidentsCount = scorecard?.metrics?.openIncidentsCount || 0;
@@ -60,11 +62,15 @@ export default function WhatIfSimulator({
   // Deterministic live score + explainability matching riskScoringEngine.js
   const excess = Math.max(0, discount - dMax);
   const discountPenalty = Math.round(weights.discount * excess * 10) / 10;
-  const termsPenalty = Math.round(weights.terms * (TERMS_PENALTY[terms] !== undefined ? TERMS_PENALTY[terms] : 15) * 10) / 10;
+  const rawTermsPen = (TERMS_DAYS[terms] !== undefined && TERMS_DAYS[terms] <= stdDays)
+    ? 0
+    : (TERMS_PENALTY[terms] !== undefined ? TERMS_PENALTY[terms] : 15);
+  const termsPenalty = Math.round(weights.terms * rawTermsPen * 10) / 10;
   const incidentsPenalty = Math.round(weights.incidents * openIncidentsCount * 10) / 10;
   const currentScore = Math.max(0, Math.min(100, Math.round(100 - (discountPenalty + termsPenalty + incidentsPenalty))));
 
-  const currentRisk = (currentScore < 50 || discount > dDirectorCap || terms === 'Net-90' || terms === 'Net-120')
+  const severeTerms = (TERMS_DAYS[terms] ?? 30) > stdDays && (terms === 'Net-90' || terms === 'Net-120');
+  const currentRisk = (currentScore < 50 || discount > dDirectorCap || severeTerms)
     ? 'HIGH'
     : currentScore < 80 || discount > dMax
     ? 'MEDIUM'
@@ -139,8 +145,11 @@ export default function WhatIfSimulator({
         discount,
         terms,
         policyTier: policyRule?.tier,
+        policyDomain: dealTerms?.policyDomain || 'Deal Desk',
         acv: reqAcv,
         openIncidentsCount,
+        applyWorkflowActions: true,
+        approverHint: graphContext?.historicalDeals?.[0]?.approver || graphContext?.accountOwner,
         rationale,
         provenance: {
           requesterName: dealTerms?.requesterName || 'Sales Rep',
@@ -154,9 +163,14 @@ export default function WhatIfSimulator({
 
       if (response && response.success) {
         setReviewerNote('');
+        const wf = response.workflowActions || {};
+        const wfParts = [`Comment #${response.commentId || 'saved'}`];
+        if (wf.transitionedTo) wfParts.push(`Status → ${wf.transitionedTo}`);
+        if (wf.assignedTo) wfParts.push(`Assigned: ${wf.assignedTo}`);
+        if (wf.labelsApplied?.length) wfParts.push(`Labels: ${wf.labelsApplied.join(', ')}`);
         setPostResult({
           ok: true,
-          text: `Audit & provenance saved to ${response.issueKey || issueKey} (Comment #${response.commentId || 'saved'}).`
+          text: `Saved to ${response.issueKey || issueKey} (${wfParts.join(' · ')})`
         });
         if (onDecisionPosted) onDecisionPosted();
       } else {
@@ -247,7 +261,7 @@ export default function WhatIfSimulator({
             <option value="Net-90">Net-90 (Policy Breach)</option>
           </select>
           <div style={{ fontSize: '10px', color: '#626f86' }}>
-            Standard guardrail: Net-30
+            Standard guardrail: {stdTerms}
           </div>
         </div>
       </div>

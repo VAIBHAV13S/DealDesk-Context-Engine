@@ -84,6 +84,16 @@ export default function AuditTrailCard({ issueKey, requesterName, auditTrail = [
                       <strong>Impact:</strong> {entry.financialDeltaSummary}
                     </div>
                   )}
+                  {(entry.workflowActions?.transitionedTo || entry.workflowActions?.assignedTo || entry.workflowActions?.labelsApplied?.length > 0) && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <strong>Workflow Actions:</strong>{' '}
+                      {[
+                        entry.workflowActions.transitionedTo ? `Status → ${entry.workflowActions.transitionedTo}` : null,
+                        entry.workflowActions.assignedTo ? `Assigned → ${entry.workflowActions.assignedTo}` : null,
+                        entry.workflowActions.labelsApplied?.length ? `Labels: ${entry.workflowActions.labelsApplied.join(', ')}` : null
+                      ].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
                 </div>
 
                 {entry.recommendationSummary && (

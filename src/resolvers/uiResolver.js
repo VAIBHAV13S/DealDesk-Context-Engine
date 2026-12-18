@@ -73,7 +73,7 @@ resolver.define('getDealScorecard', async (req) => {
   };
 
   const [policySettled, graphSettled, seededSettled, auditSettled] = await Promise.allSettled([
-    fetchLivePolicies(),
+    fetchLivePolicies({ domain: dealTerms.policyDomain }),
     getCustomerGraphContext(dealTerms.customerName, issueKey, graphOptions),
     isDemoSeeded(),
     getIssueAuditTrail(issueKey)
@@ -202,15 +202,18 @@ resolver.define('postCounterOfferDecision', async (req) => {
     terms,
     rationale,
     policyTier,
+    policyDomain,
     acv,
     openIncidentsCount,
-    provenance
+    provenance,
+    applyWorkflowActions = true,
+    approverHint
   } = req.payload || {};
   const targetIssueKey = (issueKey && issueKey !== 'DEAL-105')
     ? issueKey
     : (req.context?.extension?.issue?.key || 'CLSD-6');
 
-  const { policies } = await fetchLivePolicies();
+  const { policies } = await fetchLivePolicies({ domain: policyDomain || 'Deal Desk' });
   const activePolicy = policies.find(p => p.tier.toLowerCase() === (policyTier || 'enterprise').toLowerCase()) || policies[0];
   const simulated = simulateCounterOffer(discount, terms, activePolicy, acv || 250000, openIncidentsCount || 0);
 
@@ -219,6 +222,8 @@ resolver.define('postCounterOfferDecision', async (req) => {
       issueKey: targetIssueKey,
       riskLevel: simulated.riskLevel,
       actorAccountId: req.context?.accountId || null,
+      approverHint,
+      applyWorkflowActions,
       rationaleMarkdown: rationale || `Approved counter-offer with ${discount}% discount and ${terms} terms following DealDesk Context Engine analysis (${simulated.score}/100, ${simulated.riskLevel} RISK).`,
       provenance: {
         ...(provenance || {}),

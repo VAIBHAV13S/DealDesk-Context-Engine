@@ -308,6 +308,8 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
   }
 
   const safeCustomer = String(customerName || 'Acme Global Corp').replace(/['"\\]/g, '').trim();
+  const jiraCaller = options.asApp ? api.asApp() : api.asUser();
+  const confCaller = options.asApp ? api.asApp() : api.asUser();
 
   // 1. Relational JQL + CQL discovery runs smoothly & gives human keys + policy page IDs for TWG ARIs
   let jqlCurrentIssueId = options.issueId || null;
@@ -316,7 +318,7 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
 
   try {
     const jqlQuery = `text ~ "${safeCustomer}" ORDER BY created DESC`;
-    const jiraRes = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+    const jiraRes = await jiraCaller.requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
       headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -378,8 +380,8 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
   // Confluence CQL relational policy & customer document discovery
   let primaryPolicyPageId = options.policyPageId || null;
   try {
-    const cqlQuery = `text ~ "${safeCustomer}" OR title ~ "Deal Desk" OR text ~ "Pricing Guardrails"`;
-    const confRes = await api.asUser().requestConfluence(
+    const cqlQuery = `text ~ "${safeCustomer}" OR title ~ "Deal Desk" OR text ~ "Pricing Guardrails" OR title ~ "Procurement"`;
+    const confRes = await confCaller.requestConfluence(
       route`/wiki/rest/api/content/search?cql=${cqlQuery}&limit=5`
     );
     if (confRes && confRes.status === 200) {
@@ -413,7 +415,7 @@ export async function getCustomerGraphContext(customerName = 'Acme Global Corp',
     pageId: primaryPolicyPageId
   });
 
-  if (typeof api.asUser().requestTeamworkGraph === 'function') {
+  if (!options.asApp && typeof api.asUser().requestTeamworkGraph === 'function') {
     const twgJobs = [];
 
     twgJobs.push(

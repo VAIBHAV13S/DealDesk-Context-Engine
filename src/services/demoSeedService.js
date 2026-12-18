@@ -60,6 +60,55 @@ export const SAMPLE_POLICY_HTML = `
 </ul>
 `;
 
+export const PROCUREMENT_POLICY_TITLE = 'FY26 Vendor & Procurement Approval Guardrails';
+export const PROCUREMENT_POLICY_HTML = `
+<h2>Vendor Spend & Procurement Policy Matrix</h2>
+<p>Defines budget variance thresholds, payment term standards, and vendor risk review chains for JSM procurement requests.</p>
+<table>
+  <thead>
+    <tr>
+      <th>Tier</th>
+      <th>Spend Range</th>
+      <th>Auto-Approval Cap</th>
+      <th>Director Cap</th>
+      <th>Standard Payment Terms</th>
+      <th>Security / SLA Floor</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Cloud Infrastructure</strong></td>
+      <td>$200,000+</td>
+      <td>10%</td>
+      <td>18%</td>
+      <td>Net-45</td>
+      <td>SOC2 Type II</td>
+    </tr>
+    <tr>
+      <td><strong>SaaS Software</strong></td>
+      <td>$50,000 - $199,999</td>
+      <td>12%</td>
+      <td>18%</td>
+      <td>Net-30</td>
+      <td>99.9%</td>
+    </tr>
+    <tr>
+      <td><strong>Consulting Services</strong></td>
+      <td>&lt; $50,000</td>
+      <td>8%</td>
+      <td>15%</td>
+      <td>Net-30</td>
+      <td>Standard</td>
+    </tr>
+  </tbody>
+</table>
+<h3>Procurement Escalation Rules</h3>
+<ul>
+  <li><strong>Budget variance exceeding Director Cap:</strong> Requires CFO sign-off and audit trail record.</li>
+  <li><strong>Extended upfront or Net-90+ supplier terms:</strong> Requires Treasury review.</li>
+</ul>
+`;
+
 // Realistic historical deals and precedent for Acme Global Corp
 export const SAMPLE_PRECEDENTS = {
   customerName: 'Acme Global Corp',
@@ -133,22 +182,57 @@ export async function getSeededMetadata() {
   }
 }
 
+async function ensureConfluencePolicyPage(spaceId, title, html) {
+  const searchRes = await api.asUser().requestConfluence(
+    route`/wiki/rest/api/content/search?cql=${`title ~ "${title}"`}&limit=1`
+  );
+  if (searchRes?.status === 200) {
+    const searchData = await searchRes.json();
+    if (searchData.results && searchData.results.length > 0) {
+      const p = searchData.results[0];
+      const base = searchData._links?.base || '';
+      return {
+        created: true,
+        url: p._links?.webui ? `${base}${p._links.webui}` : null
+      };
+    }
+  }
+
+  const createRes = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+    method: 'POST',
+    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      spaceId,
+      status: 'current',
+      title,
+      body: { representation: 'storage', value: html }
+    })
+  });
+  if (createRes.status === 200 || createRes.status === 201) {
+    const createdPage = await createRes.json();
+    return { created: true, url: createdPage._links?.webui || null };
+  }
+  return { created: false, url: null };
+}
+
 /**
  * 1-Click initialization of judge demo environment.
- * Attempts to create live entities via REST API; stores state in Forge Storage.
+ * Attempts to create live Deal Desk + Procurement policy pages; stores state in @forge/kvs.
  * @returns {Promise<Object>} Summary of created or initialized entities
  */
 export async function seedJudgeDemoEnvironment() {
   const result = {
     confluencePolicyCreated: false,
     confluencePageUrl: null,
+    procurementPolicyCreated: false,
+    procurementPageUrl: null,
     jiraTicketsCreated: [],
     status: 'SUCCESS',
     precedents: SAMPLE_PRECEDENTS
   };
 
   try {
-    // 1. Attempt to find an accessible Confluence space to create policy page
+    // 1. Attempt to find an accessible Confluence space to create policy pages
     try {
       const spaceRes = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=1`);
       if (spaceRes.status === 200) {
@@ -156,45 +240,17 @@ export async function seedJudgeDemoEnvironment() {
         const spaceId = spaceData.results?.[0]?.id;
 
         if (spaceId) {
-          // Check if page already exists
-          const searchRes = await api.asUser().requestConfluence(
-            route`/wiki/api/v2/pages?title=${SAMPLE_POLICY_TITLE}&space-id=${spaceId}`
-          );
-          const searchData = await searchRes.json();
+          const dealPolicy = await ensureConfluencePolicyPage(spaceId, SAMPLE_POLICY_TITLE, SAMPLE_POLICY_HTML);
+          result.confluencePolicyCreated = dealPolicy.created;
+          result.confluencePageUrl = dealPolicy.url;
 
-          if (searchData.results && searchData.results.length > 0) {
-            result.confluencePolicyCreated = true;
-            result.confluencePageUrl = searchData.results[0]._links?.webui || null;
-          } else {
-            // Create Confluence page
-            const createRes = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
-              method: 'POST',
-              headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                spaceId,
-                status: 'current',
-                title: SAMPLE_POLICY_TITLE,
-                body: {
-                  representation: 'storage',
-                  value: SAMPLE_POLICY_HTML
-                }
-              })
-            });
-
-            if (createRes.status === 200 || createRes.status === 201) {
-              const createdPage = await createRes.json();
-              result.confluencePolicyCreated = true;
-              result.confluencePageUrl = createdPage._links?.webui || null;
-            }
-          }
+          const procPolicy = await ensureConfluencePolicyPage(spaceId, PROCUREMENT_POLICY_TITLE, PROCUREMENT_POLICY_HTML);
+          result.procurementPolicyCreated = procPolicy.created;
+          result.procurementPageUrl = procPolicy.url;
         }
       }
     } catch (confErr) {
       console.warn('Confluence policy page provisioning note:', confErr.message);
-      // Fallback: Continue smoothly without breaking demo experience
     }
 
     // 2. Record seeded state in Forge KVS
@@ -202,6 +258,8 @@ export async function seedJudgeDemoEnvironment() {
       seededAt: new Date().toISOString(),
       policyTitle: SAMPLE_POLICY_TITLE,
       confluencePageUrl: result.confluencePageUrl,
+      procurementPolicyTitle: PROCUREMENT_POLICY_TITLE,
+      procurementPageUrl: result.procurementPageUrl,
       customerName: SAMPLE_PRECEDENTS.customerName,
       data: SAMPLE_PRECEDENTS
     });

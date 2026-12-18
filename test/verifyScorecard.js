@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { extractDealTerms, extractAdfPlainText, parsePolicyTable } from '../src/utils/parser.js';
-import { calculateDealScorecard, simulateCounterOffer, computeApprovalRouting, calculateFinancialComparison } from '../src/services/riskScoringEngine.js';
+import { calculateDealScorecard, simulateCounterOffer, computeApprovalRouting, calculateFinancialComparison, computeTermsPenalty } from '../src/services/riskScoringEngine.js';
 import { summarizeGraphPrecedent } from '../src/actions/queryGraph.js';
 import { buildAtlassianAris, extractTwgMatches, buildRelationshipGraph } from '../src/services/teamworkGraphService.js';
+import { PROCUREMENT_POLICY_HTML } from '../src/services/demoSeedService.js';
+import { isPolicyApprovalIssue } from '../src/triggers/autoTriage.js';
+import { selectTargetTransition } from '../src/actions/postDecision.js';
 
 console.log('--- TEST 1: Policy Parser (Defaults & Live Confluence HTML) ---');
 const policies = parsePolicyTable(null);
@@ -265,5 +268,48 @@ assert.ok(relGraph.nodes.some(n => n.type === 'incident'));
 assert.ok(relGraph.edges.some(e => e.relation === 'APPROVED_BY'));
 assert.ok(relGraph.edges.some(e => e.relation === 'GOVERNED_BY'));
 console.log('Stage 3 explainability, routing, financial math & relationship graph verified.');
+
+console.log('\n--- TEST 7: Proactive Trigger, Workflow Transitions, Live Policy Terms & Procurement Template ---');
+assert.equal(isPolicyApprovalIssue({ summary: 'Deal Request: Acme Corp - 28% Discount, Net-90' }), true);
+assert.equal(isPolicyApprovalIssue({ summary: 'Vendor Procurement Request: Datadog SaaS Renewal (18% uplift, Net-45, $120k)' }), true);
+assert.equal(isPolicyApprovalIssue({ summary: 'Fix CSS alignment on login button' }), false);
+
+const procTerms = extractDealTerms({
+  fields: {
+    summary: 'Vendor Procurement Request: Snowflake - Cloud Infrastructure Renewal (15% variance, Net-45)',
+    description: 'Annual spend $220k for EU cluster'
+  }
+});
+assert.equal(procTerms.policyDomain, 'Procurement');
+assert.equal(procTerms.dealTier, 'Cloud Infrastructure');
+assert.equal(procTerms.requestedDiscount, 15);
+assert.equal(procTerms.paymentTerms, 'Net-45');
+
+const procPolicies = parsePolicyTable(PROCUREMENT_POLICY_HTML);
+assert.equal(procPolicies.length, 3);
+assert.equal(procPolicies[0].tier, 'Cloud Infrastructure');
+assert.equal(procPolicies[0].standardPaymentTerms, 'Net-45');
+
+// Live policy standard payment terms respected in scoring
+assert.equal(computeTermsPenalty('Net-45', 'Net-45'), 0);
+assert.equal(computeTermsPenalty('Net-45', 'Net-30'), 5);
+const liveProcScorecard = calculateDealScorecard({
+  requestedDiscount: 15,
+  paymentTerms: 'Net-45',
+  policyRule: procPolicies[0],
+  annualContractValue: 220000
+});
+assert.equal(liveProcScorecard.penalties.termsPenalty, 0);
+assert.equal(liveProcScorecard.riskLevel, 'MEDIUM'); // 15% > 10% auto-cap, <= 18% director cap
+
+const transitions = [
+  { id: '11', name: 'In Progress', to: { name: 'In Progress' } },
+  { id: '21', name: 'Escalate to Finance', to: { name: 'Escalated' } },
+  { id: '31', name: 'Approve Request', to: { name: 'Done' } }
+];
+assert.equal(selectTargetTransition(transitions, 'HIGH', 'Open').id, '21');
+assert.equal(selectTargetTransition(transitions, 'LOW', 'Open').id, '31');
+assert.equal(selectTargetTransition(transitions, 'HIGH', 'Escalated'), null);
+console.log('Proactive trigger filter, workflow transitions, live policy terms & procurement template verified.');
 
 console.log('\n✅ All Stage 3 backend logic & assertion tests passed successfully!');

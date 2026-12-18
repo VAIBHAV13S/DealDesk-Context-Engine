@@ -8,8 +8,12 @@ export default function PolicyCheckTable({ dealTerms, policyRule, confluencePoli
   const isDiscountBreach = dealTerms.requestedDiscount > policyRule.maxDirectorCapDiscount;
   const isDiscountWarning = dealTerms.requestedDiscount > policyRule.maxAutoApprovalDiscount && !isDiscountBreach;
 
-  const isTermsBreach = dealTerms.paymentTerms === 'Net-90' || dealTerms.paymentTerms === 'Net-120';
-  const isTermsWarning = dealTerms.paymentTerms === 'Net-45' || dealTerms.paymentTerms === 'Net-60';
+  const TERMS_ORDER = { 'Net-15': 15, 'Net-30': 30, 'Net-45': 45, 'Net-60': 60, 'Net-90': 90, 'Net-120': 120 };
+  const stdTerms = policyRule.standardPaymentTerms || 'Net-30';
+  const reqDays = TERMS_ORDER[dealTerms.paymentTerms] ?? 30;
+  const stdDays = TERMS_ORDER[stdTerms] ?? 30;
+  const isTermsBreach = reqDays > stdDays && (dealTerms.paymentTerms === 'Net-90' || dealTerms.paymentTerms === 'Net-120');
+  const isTermsWarning = reqDays > stdDays && !isTermsBreach;
 
   const policyTitle = policyRule._confluencePageTitle || 'FY26 Global Deal Desk & Pricing Guardrails';
   const targetUrl = confluencePolicyUrl || policyRule._confluencePageUrl;

@@ -31,10 +31,26 @@ export const TERMS_DAYS = {
 };
 
 /**
+ * Computes working-capital penalty respecting the active policy's standard payment terms.
+ */
+export function computeTermsPenalty(normalizedTerms, standardPaymentTerms = 'Net-30') {
+  const reqDays = TERMS_DAYS[normalizedTerms];
+  const stdDays = TERMS_DAYS[standardPaymentTerms] ?? 30;
+  if (reqDays !== undefined && reqDays <= stdDays) {
+    return 0;
+  }
+  return TERMS_PENALTY[normalizedTerms] !== undefined ? TERMS_PENALTY[normalizedTerms] : 15;
+}
+
+/**
  * Shared deterministic risk classification used by both main scorecard and simulator.
  */
-export function classifyRisk(score, requestedDiscount, normalizedTerms, dMax, dDirectorCap) {
-  if (score < 50 || requestedDiscount > dDirectorCap || normalizedTerms === 'Net-90' || normalizedTerms === 'Net-120') {
+export function classifyRisk(score, requestedDiscount, normalizedTerms, dMax, dDirectorCap, standardPaymentTerms = 'Net-30') {
+  const stdDays = TERMS_DAYS[standardPaymentTerms] ?? 30;
+  const reqDays = TERMS_DAYS[normalizedTerms] ?? 30;
+  const severeTermsBreach = reqDays > stdDays && (normalizedTerms === 'Net-90' || normalizedTerms === 'Net-120');
+
+  if (score < 50 || requestedDiscount > dDirectorCap || severeTermsBreach) {
     return {
       riskLevel: 'HIGH',
       riskBadge: '🔴 High Risk',
@@ -246,9 +262,10 @@ export function calculateDealScorecard({
   const excessDiscount = Math.max(0, safeDiscount - dMax);
   const discountPenalty = Math.round(SCORING_WEIGHTS.discount * excessDiscount * 10) / 10;
 
-  // 2. Terms penalty component
+  // 2. Terms penalty component (respects live policy Standard Payment Terms)
   const normalizedTerms = (paymentTerms || 'Net-30').trim();
-  const rawTermsPenalty = TERMS_PENALTY[normalizedTerms] !== undefined ? TERMS_PENALTY[normalizedTerms] : 15;
+  const standardTerms = effectivePolicy.standardPaymentTerms || 'Net-30';
+  const rawTermsPenalty = computeTermsPenalty(normalizedTerms, standardTerms);
   const termsPenalty = Math.round(SCORING_WEIGHTS.terms * rawTermsPenalty * 10) / 10;
 
   // 3. Open Incidents penalty component (from Teamwork Graph)
@@ -325,7 +342,8 @@ export function calculateDealScorecard({
     safeDiscount,
     normalizedTerms,
     dMax,
-    dDirectorCap
+    dDirectorCap,
+    standardTerms
   );
 
   // Policy-driven escalation routing
@@ -337,13 +355,13 @@ export function calculateDealScorecard({
     historicalDeals
   });
 
-  // Recommended compliant counter-offer (within Director Cap + standard Net-30)
+  // Recommended compliant counter-offer (within Director Cap + policy Standard Terms)
   const recommendedDiscount = Math.min(safeDiscount, dDirectorCap);
-  const recommendedTerms = 'Net-30';
+  const recommendedTerms = standardTerms;
   const simulatedCounterScore = Math.max(0, Math.min(100, Math.round(
     100 - (
       SCORING_WEIGHTS.discount * Math.max(0, recommendedDiscount - dMax) +
-      SCORING_WEIGHTS.terms * TERMS_PENALTY[recommendedTerms] +
+      SCORING_WEIGHTS.terms * computeTermsPenalty(recommendedTerms, standardTerms) +
       incidentsPenalty
     )
   )));
@@ -352,7 +370,8 @@ export function calculateDealScorecard({
     recommendedDiscount,
     recommendedTerms,
     dMax,
-    dDirectorCap
+    dDirectorCap,
+    standardTerms
   );
 
   // Financial comparison (Requested vs Director-Cap Counter-Offer)
