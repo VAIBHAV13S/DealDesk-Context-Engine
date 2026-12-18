@@ -1,6 +1,6 @@
 # Privacy Policy — DealDesk Context Engine
 
-**Effective Date:** December 16, 2026  
+**Effective Date:** December 18, 2026  
 **Publisher:** Vaibhav Sharma  
 **Support Contact:** https://github.com/VAIBHAV13S/DealDesk-Context-Engine/issues
 
@@ -9,13 +9,13 @@ DealDesk Context Engine is built natively on **Atlassian Forge** (`nodejs22.x`).
 
 ## 2. Data Accessed & Scopes Used
 The app operates using the minimum Atlassian Forge permission scopes declared in `manifest.yml`:
-* **Jira (`read:jira-work`, `write:jira-work`):** Reads deal request ticket summaries, descriptions, requester/assignee display context, and related historical issues/incidents (`POST /rest/api/3/search/jql`). Writes structured compliance audit notes to Jira issues when triggered by an authorized user or Rovo session (`api.asUser()` prioritized).
-* **Confluence (`read:confluence-content.all`, `read:confluence-space.summary`, `search:confluence`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`):** Reads pricing guardrail tables from Confluence and, when explicitly triggered via the **Initialize Demo Data** button, creates the sample `"FY26 Global Deal Desk & Pricing Guardrails"` evaluation page.
+* **Jira (`read:jira-work`, `write:jira-work`):** Reads deal and procurement request ticket summaries, descriptions, requester/assignee display context, workflow transitions, assignable users, and related historical issues/incidents (`POST /rest/api/3/search/jql`). On `avi:jira:created:issue` triggers (`api.asApp()`) or user-initiated reviews (`api.asUser()` prioritized), writes structured internal compliance notes and updates risk/routing labels, workflow status transitions, and approver assignments.
+* **Confluence (`read:confluence-content.all`, `read:confluence-space.summary`, `search:confluence`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`):** Reads live pricing and procurement guardrail tables from Confluence and, when explicitly triggered via **Initialize Demo Data**, creates the sample `"FY26 Global Deal Desk & Pricing Guardrails"` and `"FY26 Vendor & Procurement Approval Guardrails"` evaluation pages.
 * **Teamwork Graph (`read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:project:jira`, `read:graph:space:confluence`):** Queries cross-product relationships (work items, recently viewed pages, and policy contributors) under the acting user's permissions (`api.asUser().requestTeamworkGraph()`).
 
 ## 3. Data Stored (`@forge/kvs`) & Personal Data Declaration
 The app stores the following scoped operational records inside **Atlassian Forge Key-Value Storage (`@forge/kvs`)** (`storage:app`), isolated per customer site and Forge environment:
-* **Audit & Decision Provenance (`dealdesk_audit_v1:<issueKey>`):** Stores up to the 20 most recent review records per ticket, including risk tier, counter-offer terms, referenced policy title, precedent keys, financial impact summary, timestamp, `authMode` (`api.asUser()` vs `api.asApp() fallback`), and acting user's Atlassian Account ID / display name and requester name (`Yes` under Atlassian's Personal Data Declaration for `accountId` persistence > 24 hours, stored exclusively within Forge tenant KVS with zero external egress).
+* **Audit & Decision Provenance (`dealdesk_audit_v1:<issueKey>`):** Stores up to the 20 most recent review records per ticket, including risk tier, counter-offer terms, referenced policy title, precedent keys, financial impact summary, applied workflow actions (labels, status transition, assignee), timestamp, `authMode` (`api.asUser()` vs `api.asApp() trigger` / `fallback`), and acting user's Atlassian Account ID / display name and requester name (`Yes` under Atlassian's Personal Data Declaration for `accountId` persistence > 24 hours, stored exclusively within Forge tenant KVS with zero external egress).
 * **Evaluation Sandbox Flag (`dealdesk_demo_seeded_v1`):** Stores whether the demo environment has been initialized and the URL of the seeded Confluence policy page.
 
 ## 4. External MCP Access (`rovo:mcp`)

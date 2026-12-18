@@ -69,12 +69,12 @@ External legal, finance, and sales engineering agents can invoke these tools whe
 ## Available MCP Tools
 
 ### 1. `fetch-confluence-policy`
-Retrieves corporate pricing guardrails, discount caps, and SLA playbooks from the live Confluence knowledge base.
+Retrieves live pricing or procurement guardrails, cap limits, standard payment terms, and SLA playbooks from the Confluence knowledge base.
 * **Inputs:**
-  * `dealTier` (string, optional): `"Enterprise"`, `"Mid-Market"`, or `"SMB"`
+  * `dealTier` (string, optional): Deal Desk (`"Enterprise"`, `"Mid-Market"`, `"SMB"`) or Procurement (`"Cloud Infrastructure"`, `"SaaS Software"`, `"Consulting Services"`)
 * **Returns:**
-  * Active tier guardrails (Max auto-approval discount %, Director cap %, CFO escalation threshold, standard payment terms, SLA floor).
-  * Direct URL to the governing Confluence policy page.
+  * Active tier guardrails (Max auto-approval cap %, Director cap %, CFO escalation threshold, standard payment terms, SLA floor).
+  * Direct URL to the governing live Confluence policy page.
 
 ### 2. `query-customer-graph`
 Traverses the Atlassian Teamwork Graph (curated GraphQL + JQL/CQL fallback) to discover historical renewals, previous discount precedents, and high-severity support tickets for a specific customer.
@@ -87,13 +87,13 @@ Traverses the Atlassian Teamwork Graph (curated GraphQL + JQL/CQL fallback) to d
   * Historical average discount, max approved precedent, and dynamic precedent variance analysis.
 
 ### 3. `post-audit-decision`
-Posts an executive compliance audit table and formal deal decision as an internal comment directly into the target Jira ticket (`api.asUser()` prioritized) and persists governance provenance into `@forge/kvs`.
+Posts an executive compliance audit comment as an internal JSM/Jira note (`api.asUser()` prioritized), optionally applies risk/routing labels, transitions Jira workflow status & assigns an eligible approver, and persists governance provenance into `@forge/kvs`.
 * **Inputs:**
   * `issueKey` (string, required): e.g., `"CLSD-6"`
   * `riskLevel` (string, required): `"LOW"`, `"MEDIUM"`, or `"HIGH"`
   * `rationaleMarkdown` (string, required): Structured audit reasoning and policy citations
 * **Returns:**
-  * Status confirmation, Jira comment ID, active `authMode` / `postedVia`, and recorded audit timestamp.
+  * Status confirmation, Jira comment ID, active `authMode` / `postedVia`, `workflowActions` (`labelsApplied`, `transitionedTo`, `assignedTo`), and recorded audit timestamp.
 
 ---
 
