@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "dealdesk-mcp": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29"
+    }
+  }
+}

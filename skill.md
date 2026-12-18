@@ -15,34 +15,51 @@ External legal, finance, and sales engineering agents can invoke these tools whe
 * **Official Atlassian Rovo MCP Server (companion Jira/Confluence tools):**
   `https://mcp.atlassian.com/v2/mcp`
 
-### 2. Claude Desktop Configuration (`claude_desktop_config.json`)
+### 2. VS Code Configuration (`.vscode/mcp.json` — included in repo)
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "dealdesk-mcp": {
-      "url": "https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29"
-    },
-    "atlassian": {
-      "url": "https://mcp.atlassian.com/v2/mcp"
-    }
-  }
-}
-```
-
-### 3. Cursor Configuration (`.cursor/mcp.json`)
-```json
-{
-  "mcpServers": {
-    "dealdesk-mcp": {
+      "type": "http",
       "url": "https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29"
     }
   }
 }
 ```
 
-### 4. Site Enablement & OAuth 2.1 Login
-1. In **Atlassian Administration → Apps → Connected apps**, confirm external MCP tool exposure is enabled for **`dealdesk-context-engine`** on your site.
-2. When prompted by Claude Desktop or Cursor on first tool invocation, complete the **OAuth 2.1 authorization flow** with your Atlassian Cloud user (strictly respecting `api.asUser()` permissions).
+### 3. Claude Desktop Configuration
+* **Connectors UI (Recommended):** **Settings → Connectors → + Add custom connector** → Name: `DealDesk MCP`, URL: `https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29`.
+* **Fallback (`claude_desktop_config.json` via `mcp-remote`):**
+```json
+{
+  "mcpServers": {
+    "dealdesk-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29"
+      ]
+    }
+  }
+}
+```
+
+### 4. Cursor Configuration (`.cursor/mcp.json`)
+```json
+{
+  "mcpServers": {
+    "dealdesk-mcp": {
+      "url": "https://mcp.atlassian.com/forge/a9ecd0f9-ed70-4e0a-8dda-284a414c7c29"
+    }
+  }
+}
+```
+
+### 5. Site Enablement & OAuth 2.1 Login
+1. In **Atlassian Administration (`admin.atlassian.com`) → Apps → Platform experiences → Sites → `<your-site>` → Connected apps → `dealdesk-context-engine` → Details → Tools**, enable **"Expose tools to MCP-compatible apps"**.
+2. Also verify **Connectors → Atlassian MCP server → Access / Domains** allows external user access and your local/client domains.
+3. When prompted by VS Code, Claude Desktop, or Cursor on startup/invocation, complete the **OAuth 2.1 authorization flow** and select your Atlassian Cloud site (strictly respecting `api.asUser()` permissions).
 
 ---
 
