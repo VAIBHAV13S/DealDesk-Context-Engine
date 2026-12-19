@@ -147,7 +147,6 @@ Enterprise approval tooling depends on predictable guardrails:
   * **`CLSD-8` (Procurement Template):** `Vendor Procurement Request: Snowflake` automatically matched **`FY26 Vendor & Procurement Approval Guardrails`** (`Net-45` standard = `0` penalty, `88/100`, `MEDIUM`, `#84949`).
 * **Author Sanity Benchmark (`test/benchmarkEvaluation.js`, `npm run benchmark`):**
   To confirm our rules behave as designed across 26 author-written test cases (**18 Deal Desk & Procurement tickets + 8 realistic negative controls** such as `"Add contract tests"`, `"SLA monitoring alert"`, `"Update vendor SDK"`, `"Renew TLS/SSL certificate"`, `"ARR chart rounding bug"`, and `"referral discount FAQ"`), every case matched expectations (`26/26` trigger precision, `18/18` domain/tier, risk tier, and primary routing). Because these cases are author-written, treat `100%` as **regression consistency against our own rules**, not an independent accuracy study.
-* **Before/After Time Comparison:** *(Record one stopwatch run manually across Confluence + Jira + comments and plug in: e.g., `~X min manually vs ~Y s automated, single author run` — avoid unmeasured estimates.)*
 
 ---
 

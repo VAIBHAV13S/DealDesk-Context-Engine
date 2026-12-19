@@ -75,10 +75,6 @@ Across Jira Service Management (JSM), high-stakes policy approvals—enterprise 
   * **`CLSD-7` (Proactive Auto-Triage):** Fresh issue auto-scored (`46/100`, `HIGH`), labeled, and commented (`#84947`) via `avi:jira:created:issue` with idempotency protection.
   * **`CLSD-8` (Procurement Template):** `Vendor Procurement Request: Snowflake` auto-matched **`FY26 Vendor & Procurement Approval Guardrails`** (`Net-45` standard = `0` penalty, `88/100`, `MEDIUM`, `#84949`).
 * **Author Sanity Benchmark (`npm run benchmark` — [benchmarkEvaluation.js](test/benchmarkEvaluation.js)):** Tested **26 author-written cases** (**18 Deal Desk & Procurement tickets + 8 realistic negative controls** like `"Add contract tests"`, `"SLA monitoring alert"`, `"Update vendor SDK"`, `"Renew TLS/SSL certificate"`, `"ARR chart rounding bug"`, and `"referral discount FAQ"`). All 26 passed (`26/26` trigger precision, `18/18` domain/tier, risk, and primary routing). Because these cases are author-written, treat `100%` strictly as **regression consistency against our own rules**, not an independent accuracy study.
-* **Before/After Time Comparison:** *(Add one real stopwatch run before submitting — e.g., `"~X min manually vs ~Y s automated, single author run"` — rather than citing an unmeasured estimate.)*
-
-### Practitioner Feedback *(Add Genuine User Validation Before Submitting)*
-> *"Replace this slot with 1–2 genuine quotes from finance / RevOps / procurement practitioners after giving them a 10-minute test session (use real names only with explicit permission)."*
 
 ---
 

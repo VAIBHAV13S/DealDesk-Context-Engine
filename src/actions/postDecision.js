@@ -419,7 +419,8 @@ export async function postDecisionHandler(payload) {
           actorAccountId: actorAccountId || commentData.author?.accountId || null,
           actorName: inputs.actorName || commentData.author?.displayName || null,
           assignApprover: inputs.assignApprover !== false,
-          allowTerminalTransitions: inputs.allowTerminalTransitions === true && !inputs.preferAppAuth,
+          // Hard-coded false: neither triggers, Rovo, MCP clients, nor callers injecting extra JSON fields may trigger terminal transitions
+          allowTerminalTransitions: false,
           preferAppAuth: !!inputs.preferAppAuth
         });
       }
