@@ -190,8 +190,6 @@ dealdesk-context-engine/
 ├── skill.md                          # MCP skill instructions & client configs (VS Code, Claude, Cursor)
 ├── PRIVACY.md                        # Data handling, @forge/kvs storage & scope disclosures
 ├── Acme_Renewal_Agreement.md         # Sample off-Jira renewal order form for MCP redline testing
-├── DEMO_WALKTHROUGH.md               # Pre-recording checklist & 3-beat walkthrough script
-├── devpost_submission.md             # Codegeist 2026 Devpost submission write-up
 ├── docs/
 │   ├── architecture.svg              # One-engine architecture diagram
 │   └── trust-model.svg               # 5-pillar trust & human-in-the-loop diagram
