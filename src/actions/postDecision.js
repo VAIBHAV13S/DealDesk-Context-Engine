@@ -50,17 +50,37 @@ const TRANSITION_PATTERNS = {
   HIGH: [/escalat/i, /waiting for approval/i, /approval/i, /review/i, /hold/i, /in progress/i]
 };
 
+const REVIEW_ONLY_TRANSITION_PATTERNS = {
+  LOW: [/ready for approval/i, /fast[- ]?track review/i, /pending approval/i, /waiting for approval/i, /review/i, /in progress/i],
+  MEDIUM: [/review/i, /waiting for approval/i, /pending approval/i, /in progress/i],
+  HIGH: [/escalat/i, /waiting for approval/i, /pending approval/i, /review/i, /hold/i, /in progress/i]
+};
+
+export const TERMINAL_TRANSITION_RE = /\b(approve|approved|done|resolved|resolve|complete|completed|close|closed)\b/i;
+
 /**
  * Picks the closest Jira workflow transition matching the target risk tier.
+ * When allowTerminal is false (triggers & autonomous agent calls), terminal statuses
+ * (Approve, Done, Resolved, Complete, Close) are strictly excluded.
  */
-export function selectTargetTransition(transitions = [], riskLevel = 'MEDIUM', currentStatusName = '') {
-  const patterns = TRANSITION_PATTERNS[riskLevel] || TRANSITION_PATTERNS.MEDIUM;
+export function selectTargetTransition(
+  transitions = [],
+  riskLevel = 'MEDIUM',
+  currentStatusName = '',
+  { allowTerminal = true } = {}
+) {
+  const table = allowTerminal ? TRANSITION_PATTERNS : REVIEW_ONLY_TRANSITION_PATTERNS;
+  const patterns = table[riskLevel] || table.MEDIUM;
   // Do not downgrade an issue already sitting in a matching risk state
   if (currentStatusName && patterns.some(p => p.source !== 'in progress' && p.test(currentStatusName))) {
     return null;
   }
+  const candidates = allowTerminal
+    ? transitions
+    : transitions.filter(t => !TERMINAL_TRANSITION_RE.test(t?.name || '') && !TERMINAL_TRANSITION_RE.test(t?.to?.name || ''));
+
   for (const regex of patterns) {
-    const match = transitions.find(t => {
+    const match = candidates.find(t => {
       const targetName = t?.to?.name || t?.name || '';
       if (currentStatusName && targetName.toLowerCase() === currentStatusName.toLowerCase()) return false;
       return regex.test(t?.name || '') || regex.test(t?.to?.name || '');
@@ -81,6 +101,7 @@ async function applyWorkflowActions({
   actorAccountId,
   actorName,
   assignApprover = true,
+  allowTerminalTransitions = false,
   preferAppAuth = false
 }) {
   const summary = {
@@ -142,7 +163,12 @@ async function applyWorkflowActions({
     const transRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`));
     if (transRes?.status === 200) {
       const transJson = await transRes.json();
-      const target = selectTargetTransition(transJson.transitions || [], riskLevel, currentStatusName);
+      const target = selectTargetTransition(
+        transJson.transitions || [],
+        riskLevel,
+        currentStatusName,
+        { allowTerminal: allowTerminalTransitions }
+      );
       if (target?.id) {
         const postTransRes = await safeCall(c => c.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
           method: 'POST',
@@ -393,6 +419,7 @@ export async function postDecisionHandler(payload) {
           actorAccountId: actorAccountId || commentData.author?.accountId || null,
           actorName: inputs.actorName || commentData.author?.displayName || null,
           assignApprover: inputs.assignApprover !== false,
+          allowTerminalTransitions: inputs.allowTerminalTransitions === true && !inputs.preferAppAuth,
           preferAppAuth: !!inputs.preferAppAuth
         });
       }

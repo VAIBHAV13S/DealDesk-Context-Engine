@@ -63,24 +63,19 @@ Across Jira Service Management (JSM), high-stakes policy approvals—enterprise 
 * **Deterministic Scoring (No Opaque AI Verdicts):** Compliance scores ($S \in [0, 100]$), margin deltas, and routing rules come strictly from deterministic JS equations ([`riskScoringEngine.js`](src/services/riskScoringEngine.js)), never LLM guesswork.
 * **Permission-Aware Actions (`api.asUser()`):** Interactive UI, Teamwork Graph, Rovo, external MCP (OAuth 2.1), and Simulator actions run under the acting user's permissions (`api.asApp()` is limited to async `avi:jira:created:issue` triggers and documented fallbacks, transparently tagged in `authMode`).
 * **Full Audit Trail:** Records requester, actor, live policy consulted, checked precedent keys, reviewer note, Jira comment ID, and applied workflow mutations in `@forge/kvs`.
-* **What the Agent Never Does on Its Own:** **`DealDesk Context Copilot`** (`rovo:agent`) and external MCP clients **recommend, gather evidence, and record review notes** — they **never** grant final commercial approval, commit contract terms, or modify Confluence policy guardrails autonomously. Every decision remains **human-in-the-loop**.
+* **What the Agent Never Does on Its Own:** **`autoTriage.js`**, **`uiResolver.js`**, **`DealDesk Context Copilot`** (`rovo:agent`), and external MCP clients **strictly enforce `allowTerminalTransitions: false`** — they **never** transition tickets to `Approved`, `Done`, `Resolved`, `Completed`, or `Closed`, never grant final commercial approval, and never modify Confluence policies (`write:page:confluence` is used exclusively by the manual `Initialize Demo Data` button). Every approval remains **human-in-the-loop**.
 * **Runs on Atlassian Hosting:** Zero third-party servers, zero customer data egress, and **14 minimal Forge scopes**.
 
 ---
 
-## Evaluation & Author Benchmark Results
+## Live Verification & Author Sanity Benchmark
 
-We evaluated the backend engine via an automated 20-ticket benchmark suite ([`test/benchmarkEvaluation.js`](test/benchmarkEvaluation.js), `npm run benchmark`) alongside live `production` tests on `one-atlas-zoum.atlassian.net`:
-
-| Evaluation Metric (Author Test Suite — `npm run benchmark`) | Observed Result | Scope Covered |
-|---|---|---|
-| **Trigger Filter Precision (`isPolicyApprovalIssue`)** | **`20 / 20 (100.0%)`** | `18` Deal/Procurement requests triggered; `2` engineering control issues skipped |
-| **Multi-Domain & Tier Extraction** | **`18 / 18 (100.0%)`** | Deal Desk (`Enterprise`/`Mid-Market`/`SMB`) + Procurement (`Cloud Infrastructure`/`SaaS Software`/`Consulting Services`) |
-| **Risk Tier Classification** | **`18 / 18 (100.0%)`** | Discount excess, `Net-15` to `Net-120`, custom SLA, and open P1 incident cases |
-| **Primary Approver Routing Accuracy** | **`18 / 18 (100.0%)`** | Exact match across `CFO`, `VP / Sales Director`, `VP / Procurement Director`, `Treasury`, `VP Eng`, `RevOps Auto-Approve` |
-| **Engine Evaluation Latency** | **`6.13 ms` total** (`0.300 ms` avg · `3.258 ms` p95) | Measured across all 20 tickets on Node 22 |
-
-**Author Before/After Test Comparison:** Manually locating the governing Confluence policy, searching Jira for past customer renewals and outages, calculating counter-offer margin/DSO deltas, and updating ticket labels/status/comments took several minutes across 3+ tabs in our manual walkthrough. In live `production` tests (`CLSD-6`, `CLSD-7`, `CLSD-8`), `avi:jira:created:issue` auto-triaged incoming requests in seconds before a reviewer opened the ticket, and the embedded Scorecard rendered the complete compliance diff, relationship map, and counter-offer workflow controls immediately on load.
+* **Live Production Tests (`one-atlas-zoum.atlassian.net`):**
+  * **`CLSD-6` (Deal Desk High Risk):** Live Confluence REST v2 edit verified (`v2` `30%` → `v3` `20%`), VS Code external MCP (`rovo:mcp`) evaluated `Acme_Renewal_Agreement.md` and posted comment **`#84946`**, and the Simulator logged comment **`#84950`**, labels (`dealdesk-medium-risk`, `routed-vp-sales-director`), review status transition (`Work in progress`), assignee, and `@forge/kvs` provenance.
+  * **`CLSD-7` (Proactive Auto-Triage):** Fresh issue auto-scored (`46/100`, `HIGH`), labeled, and commented (`#84947`) via `avi:jira:created:issue` with idempotency protection.
+  * **`CLSD-8` (Procurement Template):** `Vendor Procurement Request: Snowflake` auto-matched **`FY26 Vendor & Procurement Approval Guardrails`** (`Net-45` standard = `0` penalty, `88/100`, `MEDIUM`, `#84949`).
+* **Author Sanity Benchmark (`npm run benchmark` — [benchmarkEvaluation.js](test/benchmarkEvaluation.js)):** Tested **26 author-written cases** (**18 Deal Desk & Procurement tickets + 8 realistic negative controls** like `"Add contract tests"`, `"SLA monitoring alert"`, `"Update vendor SDK"`, `"Renew TLS/SSL certificate"`, `"ARR chart rounding bug"`, and `"referral discount FAQ"`). All 26 passed (`26/26` trigger precision, `18/18` domain/tier, risk, and primary routing). Because these cases are author-written, treat `100%` strictly as **regression consistency against our own rules**, not an independent accuracy study.
+* **Before/After Time Comparison:** *(Add one real stopwatch run before submitting — e.g., `"~X min manually vs ~Y s automated, single author run"` — rather than citing an unmeasured estimate.)*
 
 ### Practitioner Feedback *(Add Genuine User Validation Before Submitting)*
 > *"Replace this slot with 1–2 genuine quotes from finance / RevOps / procurement practitioners after giving them a 10-minute test session (use real names only with explicit permission)."*
@@ -90,7 +85,7 @@ We evaluated the backend engine via an automated 20-ticket benchmark suite ([`te
 ## Judging Criteria Mapping
 
 * **Innovation & Idea (20%):** Moves beyond static AI summaries to a **proactive, generalized policy-aware approval engine** unifying deterministic scoring, cross-product Teamwork Graph traversal, live Confluence policy sync, and closed-loop workflow mutations across Deal Desk and Procurement.
-* **Technical Implementation (20%):** Orchestrates 5 Forge capabilities (`jira:issuePanel`, `trigger`, `rovo:agent`, `action`, `rovo:mcp`) on `nodejs22.x` (`Runs on Atlassian`) with 14 minimal scopes, JQL injection sanitization, ADF compliance, 7 unit suites (`npm test`), and a 20-case benchmark (`npm run benchmark`).
+* **Technical Implementation (20%):** Orchestrates 5 Forge capabilities (`jira:issuePanel`, `trigger`, `rovo:agent`, `action`, `rovo:mcp`) on `nodejs22.x` (`Runs on Atlassian`) with 14 minimal scopes (`write:page:confluence` only for manual demo seeding), trigger idempotency, strict non-terminal `allowTerminalTransitions: false`, JQL sanitization, 7 unit suites (`npm test`), and a 26-case author sanity benchmark (`npm run benchmark`).
 * **Design & Usability (20%):** Features native Atlassian Design System styling supporting **Jira Light & Dark Mode** (`view.theme.enable()`), keyboard `:focus-visible` accessibility, narrow-panel responsiveness, explicit loading/empty/retry states, and 1-click sandbox initialization (`Initialize Demo Data`).
-* **Potential Impact (20%):** Eliminates multi-tab approval bottlenecks for Sales, Finance, Legal, Treasury, RevOps, and Procurement teams across Jira & JSM—quantified with live Annual Net Revenue, 3-Year TCV, Gross Margin, and DSO deltas plus `100%` accuracy across our 20-ticket benchmark.
+* **Potential Impact (20%):** Eliminates multi-tab approval bottlenecks for Sales, Finance, Legal, Treasury, RevOps, and Procurement teams across Jira & JSM—quantified with live Annual Net Revenue, 3-Year TCV, Gross Margin, and DSO deltas and verified live on `CLSD-6`, `CLSD-7`, and `CLSD-8`.
 * **Presentation & Demo (20%):** Opens immediately with the proactive outcome in the first 10 seconds, presents the one-engine architecture + Trust model cleanly, proves non-staged intelligence via a live Confluence policy edit, demonstrates multi-step Rovo tool calls and external VS Code MCP write-back (`CLSD-6` #84946), and closes on workflow impact.

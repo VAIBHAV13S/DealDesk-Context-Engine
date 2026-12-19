@@ -4,8 +4,8 @@ import { calculateDealScorecard, simulateCounterOffer, computeApprovalRouting, c
 import { summarizeGraphPrecedent } from '../src/actions/queryGraph.js';
 import { buildAtlassianAris, extractTwgMatches, buildRelationshipGraph } from '../src/services/teamworkGraphService.js';
 import { PROCUREMENT_POLICY_HTML } from '../src/services/demoSeedService.js';
-import { isPolicyApprovalIssue } from '../src/triggers/autoTriage.js';
-import { selectTargetTransition } from '../src/actions/postDecision.js';
+import { isPolicyApprovalIssue, hasExistingTriage } from '../src/triggers/autoTriage.js';
+import { selectTargetTransition, TERMINAL_TRANSITION_RE } from '../src/actions/postDecision.js';
 
 console.log('--- TEST 1: Policy Parser (Defaults & Live Confluence HTML) ---');
 const policies = parsePolicyTable(null);
@@ -272,7 +272,18 @@ console.log('Stage 3 explainability, routing, financial math & relationship grap
 console.log('\n--- TEST 7: Proactive Trigger, Workflow Transitions, Live Policy Terms & Procurement Template ---');
 assert.equal(isPolicyApprovalIssue({ summary: 'Deal Request: Acme Corp - 28% Discount, Net-90' }), true);
 assert.equal(isPolicyApprovalIssue({ summary: 'Vendor Procurement Request: Datadog SaaS Renewal (18% uplift, Net-45, $120k)' }), true);
+assert.equal(isPolicyApprovalIssue({ summary: 'Acme renewal — 18% discount, Net-45' }), true);
 assert.equal(isPolicyApprovalIssue({ summary: 'Fix CSS alignment on login button' }), false);
+assert.equal(isPolicyApprovalIssue({ summary: 'Add contract tests for billing webhook' }), false);
+assert.equal(isPolicyApprovalIssue({ summary: 'Fix SLA monitoring alert threshold' }), false);
+assert.equal(isPolicyApprovalIssue({ summary: 'Update vendor SDK dependency to v4.2' }), false);
+assert.equal(isPolicyApprovalIssue({ summary: 'Renew SSL certificate before Friday' }), false);
+
+// Idempotency guard tests
+assert.equal(hasExistingTriage([], []), false);
+assert.equal(hasExistingTriage(['bug', 'dealdesk-high-risk'], []), true);
+assert.equal(hasExistingTriage(['dealdesk-low-risk'], []), true);
+assert.equal(hasExistingTriage([], [{ id: '84947', riskLevel: 'HIGH' }]), true);
 
 const procTerms = extractDealTerms({
   fields: {
@@ -310,6 +321,30 @@ const transitions = [
 assert.equal(selectTargetTransition(transitions, 'HIGH', 'Open').id, '21');
 assert.equal(selectTargetTransition(transitions, 'LOW', 'Open').id, '31');
 assert.equal(selectTargetTransition(transitions, 'HIGH', 'Escalated'), null);
-console.log('Proactive trigger filter, workflow transitions, live policy terms & procurement template verified.');
+
+// Trust boundary assertions: trigger/agent paths (allowTerminal: false) NEVER pick Approve/Done/Resolved/Close/Complete
+const triggerLowChoice = selectTargetTransition(transitions, 'LOW', 'Open', { allowTerminal: false });
+assert.equal(triggerLowChoice.id, '11');
+assert.equal(TERMINAL_TRANSITION_RE.test(triggerLowChoice.name), false);
+assert.equal(TERMINAL_TRANSITION_RE.test(triggerLowChoice.to.name), false);
+
+const reviewTransitions = [
+  { id: '41', name: 'Move to Ready for approval', to: { name: 'Ready for approval' } },
+  { id: '42', name: 'Approve', to: { name: 'Approved' } },
+  { id: '43', name: 'Close', to: { name: 'Closed' } }
+];
+assert.equal(selectTargetTransition(reviewTransitions, 'LOW', 'Open', { allowTerminal: false }).id, '41');
+
+const terminalOnly = [
+  { id: '51', name: 'Approve', to: { name: 'Approved' } },
+  { id: '52', name: 'Resolve', to: { name: 'Resolved' } },
+  { id: '53', name: 'Mark Done', to: { name: 'Done' } },
+  { id: '54', name: 'Close Issue', to: { name: 'Closed' } },
+  { id: '55', name: 'Complete', to: { name: 'Completed' } }
+];
+assert.equal(selectTargetTransition(terminalOnly, 'LOW', 'Open', { allowTerminal: false }), null);
+assert.equal(selectTargetTransition(terminalOnly, 'MEDIUM', 'Open', { allowTerminal: false }), null);
+assert.equal(selectTargetTransition(terminalOnly, 'HIGH', 'Open', { allowTerminal: false }), null);
+console.log('Proactive trigger filter, idempotency, trust boundary, workflow transitions, live policy terms & procurement template verified.');
 
 console.log('\n✅ All Stage 3 backend logic & assertion tests passed successfully!');

@@ -134,24 +134,20 @@ Enterprise approval tooling depends on predictable guardrails:
 1. **Deterministic Scoring (No Opaque AI Verdicts):** Every risk score, penalty point, gross margin, and DSO cash delta is computed deterministically in [`riskScoringEngine.js`](src/services/riskScoringEngine.js). Rovo and external LLMs never invent financial math.
 2. **Permission-Aware Execution (`api.asUser()`):** Custom UI resolvers, Teamwork Graph queries, Rovo actions, external MCP (OAuth 2.1), and Simulator actions execute under the acting user's Atlassian ACLs (`api.asApp()` is strictly scoped to async `avi:jira:created:issue` triggers and documented fallbacks, logged transparently as `authMode`).
 3. **Immutable Decision Provenance (`@forge/kvs`):** Every review records requester, actor, live Confluence policy title, precedent keys, financial impact summary, Jira comment ID, and applied workflow actions.
-4. **Human-in-the-Loop Boundary (What the Agent Never Does Alone):** **`DealDesk Context Copilot`** (`rovo:agent`) and external MCP clients **recommend, evaluate, and record review notes** — they **never** grant final commercial approval, commit contract terms, or modify Confluence policy guardrails on their own.
+4. **Human-in-the-Loop Boundary (What the Engine & Agent Never Do Alone):** **`autoTriage.js`**, **`uiResolver.js`**, **`DealDesk Context Copilot`** (`rovo:agent`), and external MCP clients **strictly enforce `allowTerminalTransitions: false`** — they never transition tickets to `Approved`, `Done`, `Resolved`, `Completed`, or `Closed`, never grant final commercial approval, and never modify Confluence policies. Only a human approver makes final approval decisions.
 5. **Runs on Atlassian Hosting:** Verified `RUNS_ON_ATLASSIAN` deployment (`nodejs22.x` + `@forge/kvs`), with zero external backend servers or customer data egress.
 
 ---
 
-## 3C. Author Evaluation & 20-Case Benchmark Suite
+## 3C. Live Verification & Author Sanity Benchmark
 
-To verify generalization, consistency, and latency before submission, we implemented an automated 20-ticket evaluation suite ([`test/benchmarkEvaluation.js`](test/benchmarkEvaluation.js), runnable via `npm run benchmark`) covering **8 Enterprise Deal Desk**, **6 Mid-Market/SMB Deal**, **4 Procurement/Vendor**, and **2 Non-Policy Control** Jira issues against our live policy tables:
-
-| Benchmark Metric (`npm run benchmark`) | Observed Result | Notes |
-|---|---|---|
-| **Trigger Filter Precision** | **`20 / 20 (100.0%)`** | `18/18` deal & procurement tickets matched; `2/2` engineering tasks (`BENCH-19`, `BENCH-20`) skipped with zero noise |
-| **Domain & Tier Extraction** | **`18 / 18 (100.0%)`** | Accurately separated Deal Desk (`Enterprise`/`Mid-Market`/`SMB`) vs. Procurement (`Cloud Infrastructure`/`SaaS Software`/`Consulting Services`) |
-| **Deterministic Risk Classification** | **`18 / 18 (100.0%)`** | Exact expected `HIGH` / `MEDIUM` / `LOW` classification across discount, payment term, and open P1 incident permutations |
-| **Primary Approver Routing Match** | **`18 / 18 (100.0%)`** | Exact expected route match including `Net-45` Procurement standard compliance (`BENCH-18` → `RevOps Auto-Approve`) |
-| **Total Engine Evaluation CPU Time** | **`6.13 ms`** (`0.300 ms` avg · `3.258 ms` p95) | Measured across all 20 cases in Node 22 (`performance.now()`) |
-
-* **Author Before/After Comparison (Our Own Test):** Gathering policy caps across Confluence spaces, searching Jira for past customer concessions/incidents, and posting formatted review notes + workflow labels manually across 3+ tabs took several minutes in our walkthrough, whereas in our live `production` tests (`CLSD-6`, `CLSD-7`, `CLSD-8`) the `avi:jira:created:issue` trigger triaged and posted internal scorecards in a few seconds and the in-panel Scorecard + Simulator surfaced the entire breakdown instantaneously on issue open.
+* **Strongest Evidence — Live Production Tests (`one-atlas-zoum.atlassian.net`):**
+  * **`CLSD-6` (Deal Desk High Risk):** Live `Atlassian Teamwork Graph` queries executed (`TEAMWORK_GRAPH_GRAPHQL`), live Confluence REST v2 policy edit picked up immediately (`pageVersion: 2` → `30%`, `pageVersion: 3` → `20%`), VS Code external MCP (`rovo:mcp`) evaluated `Acme_Renewal_Agreement.md` and wrote comment **`#84946`**, and the Simulator closed the review workflow (`#84950`, `dealdesk-medium-risk`, `routed-vp-sales-director`, transitioned to `Work in progress`, assigned reviewer, persisted in `@forge/kvs`).
+  * **`CLSD-7` (Proactive Auto-Triage Trigger):** Fresh Jira ticket automatically scored (`46/100`, `HIGH`), labeled, and commented (`#84947`) by `avi:jira:created:issue` before a human opened it.
+  * **`CLSD-8` (Procurement Template):** `Vendor Procurement Request: Snowflake` automatically matched **`FY26 Vendor & Procurement Approval Guardrails`** (`Net-45` standard = `0` penalty, `88/100`, `MEDIUM`, `#84949`).
+* **Author Sanity Benchmark (`test/benchmarkEvaluation.js`, `npm run benchmark`):**
+  To confirm our rules behave as designed across 26 author-written test cases (**18 Deal Desk & Procurement tickets + 8 realistic negative controls** such as `"Add contract tests"`, `"SLA monitoring alert"`, `"Update vendor SDK"`, `"Renew TLS/SSL certificate"`, `"ARR chart rounding bug"`, and `"referral discount FAQ"`), every case matched expectations (`26/26` trigger precision, `18/18` domain/tier, risk tier, and primary routing). Because these cases are author-written, treat `100%` as **regression consistency against our own rules**, not an independent accuracy study.
+* **Before/After Time Comparison:** *(Record one stopwatch run manually across Confluence + Jira + comments and plug in: e.g., `~X min manually vs ~Y s automated, single author run` — avoid unmeasured estimates.)*
 
 ---
 
@@ -197,8 +193,12 @@ dealdesk-context-engine/
 ├── Acme_Renewal_Agreement.md         # Sample off-Jira renewal order form for MCP redline testing
 ├── DEMO_WALKTHROUGH.md               # Pre-recording checklist & 3-beat walkthrough script
 ├── devpost_submission.md             # Codegeist 2026 Devpost submission write-up
+├── docs/
+│   ├── architecture.svg              # One-engine architecture diagram
+│   └── trust-model.svg               # 5-pillar trust & human-in-the-loop diagram
 ├── test/
-│   └── verifyScorecard.js            # 7-suite deterministic unit assertion runner (npm test)
+│   ├── verifyScorecard.js            # 7-suite unit tests incl. trust boundary & idempotency (npm test)
+│   └── benchmarkEvaluation.js        # 26-case author sanity & negative-control benchmark (npm run benchmark)
 ├── src/
 │   ├── index.js                      # Forge runtime exports (UI resolver, actions, trigger)
 │   ├── triggers/
@@ -270,7 +270,7 @@ forge logs -e production -n 25
 ---
 
 ## 8. Minimal Scopes & Security Hardening
-* **Minimal Scopes (`manifest.yml`):** Declares strictly `read:jira-work`, `write:jira-work`, Confluence content/search/page scopes, `storage:app`, and the 5 read-only Teamwork Graph scopes (`read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:project:jira`, `read:graph:space:confluence`). Adding `avi:jira:created:issue` and workflow updates required **zero additional scopes**.
+* **Minimal Scopes (`manifest.yml`):** Declares strictly `read:jira-work`, `write:jira-work`, Confluence content/search/page scopes, `storage:app`, and the 5 read-only Teamwork Graph scopes (`read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:project:jira`, `read:graph:space:confluence`). **`write:page:confluence` is used exclusively by the manual `Initialize Demo Data` button to create the two sample policy pages; the trigger, Rovo Copilot, and external MCP never write to Confluence.** Adding `avi:jira:created:issue` and workflow review routing required **zero additional scopes**.
 * **User-Context Priority (`api.asUser()`):** Interactive UI, Rovo, Teamwork Graph, and MCP operations run as the acting user (`api.asApp()` is restricted strictly to async `avi:jira:created:issue` triggers and documented comment fallbacks, recorded in audit provenance).
 * **Input Sanitization & Bounds Checks:** JQL queries strip quotes/backslashes, issue keys validate against `/^[A-Z][A-Z0-9]+-\d+$/`, rationale payloads cap at 10,000 characters, and ACV regex extraction excludes SLA percentages (`99.99%`).
 * **Zero External Data Egress (`RUNS_ON_ATLASSIAN`):** All computation, UI assets, and storage (`@forge/kvs`) execute natively inside Atlassian Cloud. See [`PRIVACY.md`](PRIVACY.md).

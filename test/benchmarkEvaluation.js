@@ -149,7 +149,7 @@ const BENCHMARK_CASES = [
     expectedTrigger: true, expectedDomain: 'Procurement', expectedTier: 'Cloud Infrastructure', expectedRisk: 'LOW', expectedPrimaryRoute: 'RevOps Auto-Approve'
   },
 
-  // --- Non-Policy Control Issues (2 cases — must be skipped by trigger) ---
+  // --- Realistic Non-Policy Control Issues (8 harder false-positive traps — must be skipped) ---
   {
     id: 'BENCH-19',
     category: 'Non-Policy Control',
@@ -160,6 +160,42 @@ const BENCHMARK_CASES = [
     id: 'BENCH-20',
     category: 'Non-Policy Control',
     issue: { fields: { summary: 'Provision staging PostgreSQL read replica', description: 'Add monitoring alert for disk usage' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-21',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'Add contract tests for billing webhook endpoint', description: 'Verify payload schema stays backwards-compatible' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-22',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'Investigate SLA monitoring alert breach on EU API', description: 'P95 latency spiked above SLA threshold for 2 minutes' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-23',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'Update third-party vendor SDK dependency to v4.2', description: 'Patch CVE warning reported by Dependabot' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-24',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'Renew TLS/SSL certificate before Friday', description: 'Automated cert renewal failed on ingress controller' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-25',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'ARR chart displays 15% rounding bug in dashboard', description: 'Frontend formatting issue only' } },
+    expectedTrigger: false
+  },
+  {
+    id: 'BENCH-26',
+    category: 'Non-Policy Control',
+    issue: { fields: { summary: 'Update FAQ copy for 10% referral discount program', description: 'Marketing docs tweak' } },
     expectedTrigger: false
   }
 ];
@@ -212,11 +248,10 @@ const sortedLatencies = [...latenciesMs].sort((a, b) => a - b);
 const avgMs = latenciesMs.reduce((s, v) => s + v, 0) / latenciesMs.length;
 const p95Ms = sortedLatencies[Math.min(sortedLatencies.length - 1, Math.floor(sortedLatencies.length * 0.95))];
 
-console.log('=== DealDesk Context Engine: 20-Case Evaluation Benchmark ===');
-console.log(`Total cases evaluated:    ${BENCHMARK_CASES.length} (${policyCases} policy tickets + ${BENCHMARK_CASES.length - policyCases} control issues)`);
-console.log(`Trigger filter accuracy:  ${triggerCorrect}/${BENCHMARK_CASES.length} (${((triggerCorrect / BENCHMARK_CASES.length) * 100).toFixed(1)}%)`);
+console.log(`=== DealDesk Context Engine: ${BENCHMARK_CASES.length}-Case Author Sanity Benchmark ===`);
+console.log(`Total cases evaluated:    ${BENCHMARK_CASES.length} (${policyCases} policy tickets + ${BENCHMARK_CASES.length - policyCases} negative controls)`);
+console.log(`Trigger filter precision: ${triggerCorrect}/${BENCHMARK_CASES.length} (${((triggerCorrect / BENCHMARK_CASES.length) * 100).toFixed(1)}%)`);
 console.log(`Domain & tier extraction: ${domainTierCorrect}/${policyCases} (${((domainTierCorrect / policyCases) * 100).toFixed(1)}%)`);
 console.log(`Risk classification:      ${riskCorrect}/${policyCases} (${((riskCorrect / policyCases) * 100).toFixed(1)}%)`);
 console.log(`Primary routing match:    ${routeCorrect}/${policyCases} (${((routeCorrect / policyCases) * 100).toFixed(1)}%)`);
-console.log(`Total suite CPU time:     ${totalMs.toFixed(2)} ms`);
-console.log(`Average per ticket:       ${avgMs.toFixed(3)} ms (p95: ${p95Ms.toFixed(3)} ms)`);
+console.log(`(Local Node 22 sanity timing: ${totalMs.toFixed(2)} ms total, ${avgMs.toFixed(3)} ms avg)`);

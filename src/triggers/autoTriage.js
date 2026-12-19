@@ -9,17 +9,56 @@ import { extractDealTerms, extractAdfPlainText } from '../utils/parser.js';
 import { fetchLivePolicies } from '../actions/fetchPolicy.js';
 import { getCustomerGraphContext } from '../services/teamworkGraphService.js';
 import { calculateDealScorecard } from '../services/riskScoringEngine.js';
-import { postDecisionHandler } from '../actions/postDecision.js';
+import { postDecisionHandler, getIssueAuditTrail } from '../actions/postDecision.js';
+
+const STRONG_SUMMARY_PREFIX_RE = /^\s*(deal\s*request|vendor\s*procurement\s*request|procurement\s*request|supplier\s*purchase\s*order|pricing\s*exception|discount\s*approval)\b/i;
 
 /**
  * Checks whether a newly created Jira issue represents a policy-governed deal or procurement approval.
+ * Requires either an explicit approval summary prefix OR at least two distinct commercial signals
+ * so unrelated tickets mentioning "SLA", "contract tests", or "vendor SDK" are never triaged.
  */
 export function isPolicyApprovalIssue(fields = {}) {
   const summary = String(fields.summary || '');
   const desc = extractAdfPlainText(fields.description);
-  const text = `${summary} ${desc}`.toLowerCase();
-  if (!text.trim()) return false;
-  return /\b(deal\s*request|discount|renewal|contract|net-\d+|acv|arr|sla|vendor|procurement|supplier|purchase\s*order|saas\s*renewal|spend\s*exception)\b/i.test(text);
+  const text = `${summary} ${desc}`.trim();
+  if (!text) return false;
+
+  if (STRONG_SUMMARY_PREFIX_RE.test(summary)) {
+    return true;
+  }
+
+  let signals = 0;
+  if (
+    /\b\d{1,2}(?:\.\d+)?\s*%\s*(?:discount|off|concession|reduction|variance|uplift|overrun)\b/i.test(text) ||
+    /\b(?:discount|concession|rebate|variance|uplift)\s*[:=\-]?\s*\d{1,2}(?:\.\d+)?\s*%/i.test(text)
+  ) {
+    signals++;
+  }
+  if (/\bnet[- ]?(?:15|30|45|60|90|120)\b/i.test(text)) {
+    signals++;
+  }
+  if (
+    /\$\s?\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*[kKmM]?\b/.test(text) ||
+    /\b\d+(?:\.\d+)?\s*[kKmM]\s*(?:acv|arr|spend)\b/i.test(text) ||
+    /\b\d{4,}\s*(?:usd|acv|arr)\b/i.test(text)
+  ) {
+    signals++;
+  }
+  if (/\b(?:deal\s*desk|approval\s*request|pricing\s*exception|procurement\s*approval|purchase\s*order|contract\s*renewal|vendor\s*renewal|saas\s*renewal|annual\s*spend|custom\s*sla)\b/i.test(text)) {
+    signals++;
+  }
+
+  return signals >= 2;
+}
+
+/**
+ * Checks whether an issue has already been triaged by DealDesk (idempotency guard for Forge retries).
+ */
+export function hasExistingTriage(labels = [], auditTrail = []) {
+  const hasRiskLabel = Array.isArray(labels) && labels.some(l => /^dealdesk-(?:low|medium|high)-risk$/i.test(l));
+  const hasTriageAudit = Array.isArray(auditTrail) && auditTrail.length > 0;
+  return hasRiskLabel || hasTriageAudit;
 }
 
 export async function autoTriageHandler(event) {
@@ -31,7 +70,7 @@ export async function autoTriageHandler(event) {
   let issueData = event.issue;
   try {
     const res = await api.asApp().requestJira(
-      route`/rest/api/3/issue/${issueKey}?fields=summary,description,status,assignee,reporter,created,project`
+      route`/rest/api/3/issue/${issueKey}?fields=summary,description,status,assignee,reporter,created,project,labels`
     );
     if (res?.status === 200) {
       issueData = await res.json();
@@ -43,6 +82,13 @@ export async function autoTriageHandler(event) {
   if (!isPolicyApprovalIssue(issueData?.fields)) {
     console.info(`Auto-triage skipped non-policy issue: ${issueKey}`);
     return { skipped: true, issueKey, reason: 'Not a policy/deal request' };
+  }
+
+  // Idempotency guard: prevent duplicate triage comments on Forge event retries
+  const existingTrail = await getIssueAuditTrail(issueKey);
+  if (hasExistingTriage(issueData?.fields?.labels, existingTrail)) {
+    console.info(`Auto-triage skipped (already triaged): ${issueKey}`);
+    return { skipped: true, issueKey, reason: 'Already triaged' };
   }
 
   const dealTerms = extractDealTerms(issueData);
@@ -90,6 +136,7 @@ export async function autoTriageHandler(event) {
       approverHint: pastApprover,
       preferAppAuth: true,
       applyWorkflowActions: true,
+      allowTerminalTransitions: false, // Trust boundary: triggers never approve, resolve, or close tickets
       assignApprover: false, // keep initial triage non-intrusive on assignee until human submits counter-offer
       rationaleMarkdown: rationale,
       provenance: {

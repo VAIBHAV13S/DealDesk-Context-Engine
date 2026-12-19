@@ -226,6 +226,7 @@ resolver.define('postCounterOfferDecision', async (req) => {
       actorAccountId: req.context?.accountId || null,
       approverHint,
       applyWorkflowActions,
+      allowTerminalTransitions: false, // Explicit trust boundary: engine recommends and records; humans approve
       rationaleMarkdown: rationale || `Approved counter-offer with ${discount}% discount and ${terms} terms following DealDesk Context Engine analysis (${simulated.score}/100, ${simulated.riskLevel} RISK).`,
       provenance: {
         ...(provenance || {}),
